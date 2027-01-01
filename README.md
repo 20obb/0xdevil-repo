@@ -10,7 +10,7 @@ If it is not reachable: `https://raw.githubusercontent.com/20obb/0xdevil-repo/gh
 |---|---|---|
 | [ShowMyTouches](jinsb-source/tweaks/ShowMyTouches) | A circle under every finger, on the home screen and in apps | [not yet](docs/TESTING.md) |
 | [Terminal](docs/Terminal.md) (beta) | Tabs, light and dark: look at files (read only), and SSH to another computer. No root, no local shell | [not yet](docs/Terminal.md#tested) |
-| [App Data Plus](jinsb-source/tweaks/AppDataPlus) (beta) | Touch and hold an app: what it is, and its files. Edit, copy, cut, paste, delete, in tabs; any folder; shake to open | not yet |
+| [App Data Plus](jinsb-source/tweaks/AppDataPlus) (beta) | Touch and hold an app: what it is, and its files. Edit, copy, cut, paste, delete, in tabs; any folder; shake to open; respring and reboot | not yet |
 
 About ShowMyTouches: [installation](docs/INSTALLATION.md), [how it works](docs/ARCHITECTURE.md),
 [analysis and what is missing](docs/TECHNICAL_ANALYSIS.md), [compatibility](docs/COMPATIBILITY.md).
@@ -33,5 +33,5 @@ ShowMyTouches is an independent rewrite after the [original](https://github.com/
 artwork of it is here; see [original/upstream-reference.md](original/upstream-reference.md).
 
 App Data Plus has its idea from AppData by Fouad Raheb. The code is its own; the two methods of the icon menu it hooks are known from the AppData for JinSB
-by johndie. The app icons are fetched the way its author's other tweaks do it, the keyboard focus hooks are known from MilkyWay in JinSB (nullptr), the
-rule for a shake is the one of Square's seismic, and where iOS tells of one is known from Gravitation (nhphuc09, JinSB pull request 87). Test: `tests/scripts/test_appdataplus.js`, in a browser.
+by johndie. The app icons are fetched the way its author's other tweaks do it, the keyboard focus hooks are known from MilkyWay in JinSB (nullptr), where
+iOS tells of a shake from Gravitation (nhphuc09, JinSB pull request 87), respring from iNDT (aydenp) and reboot from PowerModule (Muirey03). Test: `tests/scripts/test_appdataplus.js`, in a browser.
