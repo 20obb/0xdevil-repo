@@ -206,6 +206,8 @@ def build(folder, out):
         os.makedirs(os.path.join(out, "icons"), exist_ok=True)
         shutil.copyfile(icon, os.path.join(out, entry["icon"]))
         repo["packages"].append(entry)
+    if os.path.isdir(os.path.join(folder, "web")):  # pages, as they are
+        shutil.copytree(os.path.join(folder, "web"), out, dirs_exist_ok=True)
     write(os.path.join(out, "repo.json"), dump(repo))
     return verify(out)
 

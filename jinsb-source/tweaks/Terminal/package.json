@@ -1,0 +1,14 @@
+{
+  "id": "com.0xdevil.term",
+  "name": "Terminal",
+  "version": "0.2.0",
+  "author": "0xdevil",
+  "section": "System",
+  "description": "Beta. A terminal on the iPhone, with tabs, light and dark: look at files, and SSH to a computer with a password. No root and no local shell. It reads what iOS lets SpringBoard read, and changes nothing.",
+  "prefs": [
+    { "key": "look", "title": "Appearance", "kind": "choice", "default": "System", "options": ["System", "Dark", "Light"] },
+    { "key": "font", "title": "Text size", "kind": "slider", "default": 12, "min": 8, "max": 20, "step": 1 },
+    { "key": "side", "title": "Floating icon", "kind": "choice", "default": "Right", "options": ["Right", "Left", "Hidden"] },
+    { "kind": "note", "title": "Tap the floating icon to open Terminal, and type help. For an icon on the Home Screen open 20obb.github.io/0xdevil-repo/terminal in Safari, Share, Add to Home Screen; hide the floating icon only when that one works. Terminal does not open while the iPhone is locked. SSH asks you to confirm the key of a new server; passwords are not stored." }
+  ]
+}
