@@ -1,0 +1,71 @@
+name: Release
+
+# A tag vX.Y.Z publishes the source (branch gh-pages, which GitHub Pages serves) and a GitHub Release.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the version in package.json
+        run: python3 tools/build_source.py version "${TAG#v}"
+      - name: Build
+        run: python3 tools/build_source.py build -o public
+      - name: Publish to gh-pages
+        run: |
+          touch public/.nojekyll
+          cd public
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Source $TAG (${GITHUB_SHA::7})"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push -q --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" gh-pages
+          rm -rf .git .nojekyll
+      - name: GitHub Release
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; name="${GITHUB_REPOSITORY#*/}"
+          mkdir dist && (cd public && zip -qr "../dist/jinsb-source-$TAG.zip" .)
+          cp public/repo.json public/packages/*.json dist/
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          cat > notes.md <<NOTES
+          Add this address in JinSB, tab Sources:
+
+              https://$owner.github.io/$name/
+
+          or, if that one is not reachable:
+
+              https://raw.githubusercontent.com/$GITHUB_REPOSITORY/gh-pages/
+
+          What has been tested, and what has not: [docs/TESTING.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/TESTING.md)
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" dist/* --clobber
+          else gh release create "$TAG" dist/* --verify-tag --title "ShowMyTouches $TAG" --notes-file notes.md; fi
+      - name: GitHub Pages serves it
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/repo.json"
+          for _ in $(seq 24); do
+            if curl -fsS "$url?$RANDOM" 2>/dev/null | cmp -s - public/repo.json; then echo "$url is up to date"; exit 0; fi
+            sleep 10
+          done
+          echo "::warning::$url does not serve this version yet. If Pages is off: Settings > Pages > Deploy from a branch > gh-pages, / (root)."

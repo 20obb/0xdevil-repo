@@ -1,0 +1,19 @@
+{
+  "id": "com.showmytouches.jinsb",
+  "name": "ShowMyTouches",
+  "version": "1.0.0",
+  "author": "ShowMyTouches-JinSB, after dvntm",
+  "section": "System",
+  "description": "Shows a circle under every finger, on the home screen and in apps. A JavaScript rewrite of dvntm's ShowMyTouches.",
+  "prefs": [
+    { "key": "enabled", "title": "Enable ShowMyTouches", "kind": "switch", "default": true },
+    { "key": "touchSize", "title": "Touch size (pt)", "kind": "slider", "default": 40, "min": 20, "max": 100, "step": 1 },
+    { "key": "touchOpacity", "title": "Touch opacity (%)", "kind": "slider", "default": 100, "min": 10, "max": 100, "step": 5 },
+    { "key": "touchColor", "title": "Touch color", "kind": "choice", "default": "System", "options": ["System", "White", "Black", "Gray", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink"] },
+    { "key": "borderWidth", "title": "Border width (pt)", "kind": "slider", "default": 3, "min": 0, "max": 10, "step": 0.5 },
+    { "key": "borderColor", "title": "Border color", "kind": "choice", "default": "Gray", "options": ["White", "Black", "Gray", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink"] },
+    { "key": "fadeAnimation", "title": "Fade animation", "kind": "switch", "default": true },
+    { "key": "fadeDuration", "title": "Fade duration (s)", "kind": "slider", "default": 0.3, "min": 0.1, "max": 3, "step": 0.1 },
+    { "kind": "note", "title": "Changes apply from the next touch. \"System\" is the translucent gray of the original; it follows the light and dark appearance. The defaults are those of the original tweak." }
+  ]
+}

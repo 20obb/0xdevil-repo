@@ -1,0 +1,48 @@
+name: Validate
+
+on:
+  push:
+    branches: ["**", "!gh-pages"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package and source index
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: JSON, metadata, identifiers, settings, assets
+        run: python3 tools/build_source.py check
+      - name: The checks find what they should
+        run: python3 -m unittest discover -s tests/package-validation
+      - name: Build the source and verify it
+        run: python3 tools/build_source.py build -o public
+      - name: The same source, built by jinsb's own tool
+        env:
+          JINSB_COMMIT: 388ee8c595b944d7ebfc4193faa67a1845eb02a7 # jinsb 2.6.0
+        run: |
+          git init -q "$RUNNER_TEMP/jinsb" && cd "$RUNNER_TEMP/jinsb"
+          git fetch -q --depth 1 https://github.com/34306/jinsb "$JINSB_COMMIT" && git checkout -q FETCH_HEAD
+          python3 tools/make_source.py "$GITHUB_WORKSPACE/jinsb-source" -o "$RUNNER_TEMP/official"
+          diff -r "$RUNNER_TEMP/official" "$GITHUB_WORKSPACE/public" && echo "identical"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source
+          path: public
+          if-no-files-found: error
+
+  script:
+    name: tweak.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Syntax
+        run: find jinsb-source tests -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Behaviour in both of jinsb's engines (simulated)
+        run: node tests/scripts/test_tweak.js
