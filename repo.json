@@ -1,18 +1,18 @@
 {
- "name": "ShowMyTouches",
- "description": "ShowMyTouches for JinSB: a circle under every finger.",
+ "description": "JinSB tweaks by 0xdevil.",
+ "icon": "icon.png",
+ "name": "0xdevil repo",
  "packages": [
   {
-   "name": "ShowMyTouches",
-   "description": "Shows a circle under every finger, on the home screen and in apps. A JavaScript rewrite of dvntm's ShowMyTouches.",
+   "author": "0xdevil",
+   "description": "Shows a circle under every finger, on the home screen and in apps. After the original ShowMyTouches by dvntm.",
+   "file": "packages/com.showmytouches.jinsb-1.0.1.json",
+   "icon": "icons/com.showmytouches.jinsb.png",
    "id": "com.showmytouches.jinsb",
-   "version": "1.0.0",
-   "author": "ShowMyTouches-JinSB, after dvntm",
+   "name": "ShowMyTouches",
    "section": "System",
-   "file": "packages/com.showmytouches.jinsb-1.0.0.json",
-   "sha256": "56ff35d7dee7a0dd4f8e38b27a14806b8c7860edf42028996af00bb130d3cc91",
-   "icon": "icons/com.showmytouches.jinsb.png"
+   "sha256": "201c6e1a4d25c4e138f690fa6805932c89316dc84972f0f2f1636b188c90b16b",
+   "version": "1.0.1"
   }
- ],
- "icon": "icon.png"
+ ]
 }
