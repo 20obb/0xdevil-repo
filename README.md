@@ -9,6 +9,7 @@ If it is not reachable: `https://raw.githubusercontent.com/20obb/0xdevil-repo/gh
 | Tweak | What it does | Tested on a device |
 |---|---|---|
 | [ShowMyTouches](jinsb-source/tweaks/ShowMyTouches) | A circle under every finger, on the home screen and in apps | [not yet](docs/TESTING.md) |
+| [0xTerm](docs/0xTerm.md) (beta) | A console: look at files (read only), and SSH to another computer. No root, no local shell | [not yet](docs/0xTerm.md#tested) |
 
 About ShowMyTouches: [installation](docs/INSTALLATION.md), [how it works](docs/ARCHITECTURE.md),
 [analysis and what is missing](docs/TECHNICAL_ANALYSIS.md), [compatibility](docs/COMPATIBILITY.md).

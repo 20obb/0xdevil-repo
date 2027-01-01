@@ -1,0 +1,13 @@
+{
+  "id": "com.0xdevil.term",
+  "name": "0xTerm",
+  "version": "0.1.0",
+  "author": "0xdevil",
+  "section": "System",
+  "description": "Beta. A console on the iPhone: look at files, and SSH to a computer with a password. No root and no local shell. It reads what iOS lets SpringBoard read, and changes nothing.",
+  "prefs": [
+    { "key": "font", "title": "Text size", "kind": "slider", "default": 12, "min": 8, "max": 20, "step": 1 },
+    { "key": "side", "title": "Button", "kind": "choice", "default": "Right", "options": ["Right", "Left"] },
+    { "kind": "note", "title": "Tap the >_ button to open the console, and type help. It does not open while the iPhone is locked. SSH asks you to confirm the key of a new server; passwords are not stored." }
+  ]
+}
