@@ -5,6 +5,17 @@
  "packages": [
   {
    "author": "0xdevil",
+   "description": "Beta. A console on the iPhone: look at files, and SSH to a computer with a password. No root and no local shell. It reads what iOS lets SpringBoard read, and changes nothing.",
+   "file": "packages/com.0xdevil.term-0.1.0.json",
+   "icon": "icons/com.0xdevil.term.png",
+   "id": "com.0xdevil.term",
+   "name": "0xTerm",
+   "section": "System",
+   "sha256": "dadd4c6bd8b939fcb36dc44801eb74bfc17ebb9f4637c4f32ba5aa527defc4d3",
+   "version": "0.1.0"
+  },
+  {
+   "author": "0xdevil",
    "description": "Shows a circle under every finger, on the home screen and in apps. After the original ShowMyTouches by dvntm.",
    "file": "packages/com.showmytouches.jinsb-1.0.1.json",
    "icon": "icons/com.showmytouches.jinsb.png",
