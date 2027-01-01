@@ -1,7 +1,7 @@
 {
   "id": "com.0xdevil.appdataplus",
   "name": "App Data Plus",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "0xdevil",
   "section": "System",
   "description": "Beta. Touch and hold an app on the Home Screen, tap App Data Plus: what the app is, and its files. Look at them, edit text and property lists, make, rename, copy, cut, paste and delete, in tabs. Or open any folder. Shake the iPhone to open it from anywhere.",

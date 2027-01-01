@@ -289,9 +289,17 @@ let flipped = !!pref("files");
 // seismic: three quarters of the last half second above a limit. Steps and bumps are short, a shake is not.
 const LIMIT = { Light: 1.12, Normal: 1.33, Hard: 1.53 };      // in g, 1 is the device at rest
 let motion = null, stopMotion = null, strength = null, quiet = 0;
-function shaken(how) { if (Date.now() < quiet || window && !window.isHidden()) return; quiet = Date.now() + 1500; log("shaken, says " + how); safely(start); }
+// What a shake is doing is written down, and wiped out 5 s later. If it is still there at the start, SpringBoard ended after
+// a shake: then the shake stays off until its setting is changed, so it cannot end SpringBoard again and again
+const notes = cls("NSUserDefaults").alloc().initWithSuiteName_("com.0xdevil.appdataplus.state"), died = notes.stringForKey_("shake"); let barred = died ? String(notes.stringForKey_("setting")) : null;
+function write(step) { if (step) { notes.setObject_forKey_(step, "shake"); notes.setObject_forKey_(String(pref("shake")), "setting"); } else notes.removeObjectForKey_("shake"); notes.synchronize(); }
+if (died) log(`SpringBoard ended after a shake (${died}). The shake is off until you change "Shake to open"`);
+function shaken(how) {                             // never at once: iOS waits for the answer to its event. It goes on first
+  if (Date.now() < quiet || window && !window.isHidden()) return; quiet = Date.now() + 1500; log("shaken, says " + how); write(how + ", before opening");
+  after(0.1, () => { safely(start); write(how + ", open"); after(5, () => write(null)); });
+}
 function feel() {
-  const limit = isOn ? LIMIT[pref("shake")] : undefined; if (limit === strength) return; strength = limit; if (stopMotion) { stopMotion(); stopMotion = null; motion.stopAccelerometerUpdates(); } if (!limit) return;
+  if (barred && pref("shake") !== barred) { barred = null; write(null); } const limit = isOn && !barred ? LIMIT[pref("shake")] : undefined; if (limit === strength) return; strength = limit; if (stopMotion) { stopMotion(); stopMotion = null; motion.stopAccelerometerUpdates(); } if (!limit) return;
   if (!motion) { if (!cls("CMMotionManager")) cls("NSBundle").bundleWithPath_("/System/Library/Frameworks/CoreMotion.framework").load(); motion = cls("CMMotionManager").alloc().init(); motion.setAccelerometerUpdateInterval_(0.04); }
   let turn = 0, rests = true, last = [], missing = 0;
   stopMotion = every(0.05, () => {
@@ -301,9 +309,9 @@ function feel() {
     if (last.length >= 5 && at - last[0].at >= 250 && last.filter(l => l.hard).length >= last.length * 0.75) { last = []; shaken("the accelerometer"); }
   });
 }
-// On the Home Screen iOS itself can tell SpringBoard of a shake
-hook("UIWindow", "motionEnded:withEvent:", (self, orig, kind) => { orig(); if (Number(kind) === 1 && strength) shaken("iOS"); });
+// SpringBoard gets this one only while no app is in front. On its own class and not on UIWindow, as Gravitation does it (JinSB, pull request 87)
+hook("SpringBoard", "motionEnded:withEvent:", (self, orig, kind) => { orig(); if (Number(kind) === 1 && strength) shaken("iOS"); });
 onPrefs(() => { safely(feel); const now = !!pref("files"); if (now !== flipped) { flipped = now; safely(start); } });
-onSwitch(on => { isOn = !!on; if (!on) hide(); safely(feel); });
+onSwitch(on => { isOn = !!on; if (!on) { hide(); if (!barred) write(null); } safely(feel); });
 safely(feel);
 log(menu ? "ready" : "no menu on the icons of this iOS. Files in the settings of App Data Plus works");
