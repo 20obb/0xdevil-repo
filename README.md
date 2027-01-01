@@ -33,4 +33,5 @@ ShowMyTouches is an independent rewrite after the [original](https://github.com/
 artwork of it is here; see [original/upstream-reference.md](original/upstream-reference.md).
 
 App Data Plus has its idea from AppData by Fouad Raheb. The code is its own; the two methods of the icon menu it hooks are known from the AppData for JinSB
-by johndie. Test: `tests/scripts/test_appdataplus.js`, in a browser.
+by johndie. The app icons are fetched the way its author's other tweaks do it, the keyboard focus hooks are known from MilkyWay in JinSB (nullptr), and the
+rule for a shake is the one of Square's seismic. Test: `tests/scripts/test_appdataplus.js`, in a browser.
