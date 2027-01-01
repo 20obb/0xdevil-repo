@@ -4,7 +4,6 @@
   build_source.py check                 checks jinsb-source/ and reports every mistake
   build_source.py build -o public       the same, then writes the folder a web server can serve, and verifies it
   build_source.py verify public         checks such a folder the way JinSB reads it
-  build_source.py version [X.Y.Z]       prints the version of the tweak; with a value: fails if it is another one
 
 The format is that of jinsb's own tools/make_source.py (the CI compares the output with what that one writes, byte
 for byte). The limits are those of jinsb/Sources.m; what JinSB would silently skip or correct is a mistake here.
@@ -20,7 +19,6 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "jinsb-source")
-TWEAK = "com.showmytouches.jinsb"  # the package whose version is the version of this repository
 INDEX = ("id", "name", "version", "author", "description", "section", "only", "app")  # what goes into repo.json
 MAX_PACKAGE = 2 * 1024 * 1024  # Sources.m: kMaxPackage
 MAX_RESIDENT = 0x30000  # Resident.m: LARGEST; a longer script would not stay in SpringBoard
@@ -267,12 +265,6 @@ def verify(out):
     return errors
 
 
-def version(folder):
-    _, packages, errors = read_source(folder)
-    found = [p.get("version") for p, _, _ in packages if p.get("id") == TWEAK]
-    return (found[0] if found else None), errors + ([] if found else [f"no package {TWEAK}"])
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", default=SOURCE, help="the source folder (default: jinsb-source)")
@@ -280,18 +272,13 @@ def main(argv=None):
     sub.add_parser("check")
     sub.add_parser("build").add_argument("-o", "--out", default="public")
     sub.add_parser("verify").add_argument("folder")
-    sub.add_parser("version").add_argument("expected", nargs="?")
     a = ap.parse_args(argv)
     if a.what == "check":
         errors, good = read_source(a.source)[2], f"{a.source}: no mistakes"
     elif a.what == "build":
         errors, good = build(a.source, a.out), f"{a.out}: built and verified"
-    elif a.what == "verify":
-        errors, good = verify(a.folder), f"{a.folder}: as JinSB needs it"
     else:
-        good, errors = version(a.source)
-        if not errors and a.expected and a.expected != good:
-            errors = [f"package.json says {good}, not {a.expected}"]
+        errors, good = verify(a.folder), f"{a.folder}: as JinSB needs it"
     for e in errors:
         print(("::error::" if os.environ.get("GITHUB_ACTIONS") else "error: ") + e, file=sys.stderr)
     if not errors:

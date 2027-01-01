@@ -3,8 +3,8 @@
 You need JinSB 2.6.0 or later, installed and able to inject on your device (iOS 27.0 to 27.2.1; see JinSB's own README).
 
 1. Open JinSB and tap **Inject** as usual.
-2. **Sources**: add `https://20obb.github.io/ShowMyTouches-JinSB/`
-   (or `https://raw.githubusercontent.com/20obb/ShowMyTouches-JinSB/gh-pages/`).
+2. **Sources**: add `https://20obb.github.io/0xdevil-repo/`
+   (or `https://raw.githubusercontent.com/20obb/0xdevil-repo/gh-pages/`).
 3. Open the source, then **ShowMyTouches**, and install it. It is switched on with that.
 4. Touch the screen. Settings: tab **Tweaks**, tap ShowMyTouches.
 

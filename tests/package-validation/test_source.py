@@ -1,6 +1,4 @@
 """python3 -m unittest discover -s tests/package-validation"""
-import contextlib
-import io
 import json
 import os
 import shutil
@@ -13,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import build_source as b  # noqa: E402
 
 TWEAK = os.path.join("tweaks", "ShowMyTouches")
+ID = "com.showmytouches.jinsb"
 
 
 class Case(unittest.TestCase):
@@ -43,9 +42,8 @@ class Repository(Case):
     def test_build(self):
         self.assertEqual(b.build(self.src, self.out), [])
         with open(os.path.join(self.out, "repo.json"), encoding="utf-8") as f:
-            entry = json.load(f)["packages"][0]
-        version = b.version(self.src)[0]
-        self.assertEqual(entry["id"], "com.showmytouches.jinsb")
+            entry = next(e for e in json.load(f)["packages"] if e["id"] == ID)
+        version = entry["version"]
         self.assertEqual(entry["file"], f"packages/com.showmytouches.jinsb-{version}.json")
         self.assertEqual(entry["icon"], "icons/com.showmytouches.jinsb.png")
         with open(os.path.join(self.out, entry["file"]), encoding="utf-8") as f:
@@ -57,7 +55,7 @@ class Repository(Case):
         self.assertEqual(b.build(self.src, self.out), [])
         self.package(lambda p: p.update(version="9.0.0"))
         self.assertEqual(b.build(self.src, self.out), [])
-        self.assertEqual(os.listdir(os.path.join(self.out, "packages")), ["com.showmytouches.jinsb-9.0.0.json"])
+        self.assertEqual([n for n in os.listdir(os.path.join(self.out, "packages")) if n.startswith(ID)], [ID + "-9.0.0.json"])
 
     def test_build_does_not_touch_another_folder(self):
         other = os.path.join(self.tmp, "other", "packages")
@@ -66,13 +64,8 @@ class Repository(Case):
         self.assertTrue(os.path.isdir(other))
 
     def test_settings_asked_for(self):
-        keys = [r["key"] for r in b.read_source(b.SOURCE)[1][0][0]["prefs"] if "key" in r]
+        keys = [r["key"] for p, _, _ in b.read_source(b.SOURCE)[1] if p["id"] == ID for r in p["prefs"] if "key" in r]
         self.assertEqual(keys, ["enabled", "touchSize", "touchOpacity", "touchColor", "borderWidth", "borderColor", "fadeAnimation", "fadeDuration"])
-
-    def test_version_command(self):
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(b.main(["version", b.version(b.SOURCE)[0]]), 0)
-            self.assertEqual(b.main(["version", "0.0.1"]), 1)
 
 
 class Mistakes(Case):

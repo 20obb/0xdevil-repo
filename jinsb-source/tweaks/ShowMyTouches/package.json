@@ -1,10 +1,10 @@
 {
   "id": "com.showmytouches.jinsb",
   "name": "ShowMyTouches",
-  "version": "1.0.0",
-  "author": "ShowMyTouches-JinSB, after dvntm",
+  "version": "1.0.1",
+  "author": "0xdevil",
   "section": "System",
-  "description": "Shows a circle under every finger, on the home screen and in apps. A JavaScript rewrite of dvntm's ShowMyTouches.",
+  "description": "Shows a circle under every finger, on the home screen and in apps. After the original ShowMyTouches by dvntm.",
   "prefs": [
     { "key": "enabled", "title": "Enable ShowMyTouches", "kind": "switch", "default": true },
     { "key": "touchSize", "title": "Touch size (pt)", "kind": "slider", "default": 40, "min": 20, "max": 100, "step": 1 },

@@ -12,7 +12,7 @@ PASS, FAIL, NOT TESTED, BLOCKED. A device test is PASS only after somebody has d
 | The checks find mistakes | `unittest` in tests/package-validation | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
 | repo.json and packages as JinSB reads them | `build_source.py verify` | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
 | Same bytes as JinSB's `make_source.py` | `diff -r` in validate.yml | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
-| Tag and version agree, source published | release.yml | BLOCKED, as above. 1.0.0 was built and pushed to gh-pages by hand |
+| Source published | `jinsb.pl publish` of [jinsb-maker](https://github.com/20obb/jinsb-maker); files compared after the upload | PASS for 1.0.1, 2027-01-01. release.yml: BLOCKED, as above |
 
 The simulation follows JinSB's code for selectors, argument counts, values, hooks, timers, settings and the switch. It does
 not show how UIKit draws or which touches SpringBoard gets.
