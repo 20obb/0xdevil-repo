@@ -6,13 +6,13 @@ PASS, FAIL, NOT TESTED, BLOCKED. A device test is PASS only after somebody has d
 
 | Test | How | Status |
 |---|---|---|
-| tweak.js in both engines, simulated | `node tests/scripts/test_tweak.js` | @JS@ |
-| Syntax of all scripts | `node --check` | @CI@ |
-| package.json, settings, identifiers, icons, files | `build_source.py check` | @CI@ |
-| The checks find mistakes | `unittest` in tests/package-validation | @CI@ |
-| repo.json and packages as JinSB reads them | `build_source.py verify` | @CI@ |
-| Same bytes as JinSB's `make_source.py` | `diff -r` in validate.yml | @CI@ |
-| Tag and version agree, source published | release.yml | @REL@ |
+| tweak.js in both engines, simulated | `node tests/scripts/test_tweak.js` | PASS, 56 of 56, 2027-01-01 (in a browser; Node was not at hand) |
+| Syntax of all scripts | `node --check` | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
+| package.json, settings, identifiers, icons, files | `build_source.py check` | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
+| The checks find mistakes | `unittest` in tests/package-validation | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
+| repo.json and packages as JinSB reads them | `build_source.py verify` | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
+| Same bytes as JinSB's `make_source.py` | `diff -r` in validate.yml | BLOCKED: GitHub Actions does not start jobs for the account (billing) |
+| Tag and version agree, source published | release.yml | BLOCKED, as above. 1.0.0 was built and pushed to gh-pages by hand |
 
 The simulation follows JinSB's code for selectors, argument counts, values, hooks, timers, settings and the switch. It does
 not show how UIKit draws or which touches SpringBoard gets.
