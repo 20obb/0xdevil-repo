@@ -10,7 +10,7 @@ If it is not reachable: `https://raw.githubusercontent.com/20obb/0xdevil-repo/gh
 |---|---|---|
 | [ShowMyTouches](jinsb-source/tweaks/ShowMyTouches) | A circle under every finger, on the home screen and in apps | [not yet](docs/TESTING.md) |
 | [Terminal](docs/Terminal.md) (beta) | Tabs, light and dark: look at files (read only), and SSH to another computer. No root, no local shell | [not yet](docs/Terminal.md#tested) |
-| [App Data Plus](jinsb-source/tweaks/AppDataPlus) (beta) | Touch and hold an app: what it is, and its files. Edit, copy, move, delete; or open any folder | not yet |
+| [App Data Plus](jinsb-source/tweaks/AppDataPlus) (beta) | Touch and hold an app: what it is, and its files. Edit, copy, cut, paste, delete, in tabs; any folder; shake to open | not yet |
 
 About ShowMyTouches: [installation](docs/INSTALLATION.md), [how it works](docs/ARCHITECTURE.md),
 [analysis and what is missing](docs/TECHNICAL_ANALYSIS.md), [compatibility](docs/COMPATIBILITY.md).

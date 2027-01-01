@@ -1,7 +1,7 @@
 // App Data Plus for JinSB, iOS 27, by 0xdevil. An app's files, from its icon's menu on the Home Screen.
 // The idea is from AppData by Fouad Raheb; the two methods of the icon's menu are the ones the AppData for JinSB by johndie uses.
 // Everything on the screen is UIKit's own: alerts, a sheet with a navigation bar, buttons, a text view.
-const NAME = "App Data Plus", TYPE = "com.0xdevil.appdataplus", LEVEL = 1101, MOST = 200000, ROWS = 150;
+const NAME = "App Data Plus", TYPE = "com.0xdevil.appdataplus", LEVEL = 1101, MOST = 200000, ROWS = 150, TABS = 5;
 const app = cls("UIApplication").sharedApplication(), files = cls("NSFileManager").defaultManager(), color = name => cls("UIColor").call(name);
 let isOn = true;
 
@@ -64,7 +64,7 @@ function work(steps, done) {
 }
 
 // ================================================= what is on the screen =================================================
-let window = null, host = null, before = null, watch = null, nav = null, pages = [], shown = null, clip = null, count = 0; const taps = new Map();
+let window = null, host = null, before = null, watch = null, deck = null, tabs = [], current = 0, shown = null, clip = null, count = 0; const taps = new Map();
 function locked() {                                // when nothing can say it, it counts as locked
   try { const C = cls("SBLockScreenManager"), m = C && C.sharedInstance(); if (m && m.respondsToSelector_("isUILocked")) return !!m.isUILocked(); } catch (e) { }
   try { return !app.isProtectedDataAvailable(); } catch (e) { return true; }
@@ -72,19 +72,26 @@ function locked() {                                // when nothing can say it, i
 function scene() {
   let best = null, most = -1; for (const s of app.connectedScenes().allObjects()) { if (!s.isKindOfClass_(cls("UIWindowScene"))) continue; const n = (s.activationState() === 0 ? 1 : 0) + (s.session().role() === "UIWindowSceneSessionRoleApplication" ? 2 : 0); if (n > most) { most = n; best = s; } } return best;
 }
-function hide() {
-  if (watch) { watch(); watch = null; } if (window) { host.call("dismissViewControllerAnimated:completion:", false, null); window.setHidden_(true); if (before) before.makeKeyWindow(); }
-  before = window = host = nav = shown = null; pages = []; taps.clear();
+const tab = () => tabs[Number(deck.selectedIndex())], editing = () => tabs.some(t => t.pages.some(p => p.editing));
+function away() {                                  // out of sight; the tabs stay, with what is typed in them
+  if (watch) { watch(); watch = null; } if (!window || window.isHidden()) return; if (deck && deck.presentedViewController()) { deck.call("dismissViewControllerAnimated:completion:", false, null); shown = null; } window.setHidden_(true); if (before) before.makeKeyWindow(); before = null;
 }
-// A script cannot be a delegate, so it looks whether the sheet was swiped away
-function look() { if (locked() || !isOn || !host.presentedViewController()) hide(); }
-function present(what) {
+function hide() {                                  // and nothing stays
+  away(); if (host) host.call("dismissViewControllerAnimated:completion:", false, null); window = host = deck = shown = null; tabs = []; current = 0; taps.clear();
+}
+// A script cannot be a delegate, so it looks whether the sheet was swiped away, or another tab was chosen
+function look() {
+  if (!isOn || !host.presentedViewController() || locked() && !deck) { hide(); return; } if (locked()) { away(); return; } if (!deck) return;
+  const now = Number(deck.selectedIndex()); if (now !== current) { current = now; again(); } for (const t of tabs) { const title = String(t.nav.topViewController().title() || ""); if (title !== t.title) { t.title = title; t.item.setTitle_(title); } }
+}
+function show() {
   if (!window) {
-    const s = scene(); if (!s) throw new Error("no scene for the window"); before = app.keyWindow(); window = cls("UIWindow").alloc().initWithWindowScene_(s); host = cls("UIViewController").alloc().init(); host.view().setBackgroundColor_(color("clearColor"));
-    window.setWindowLevel_(LEVEL); window.setBackgroundColor_(color("clearColor")); window.setRootViewController_(host); whenGone(window, "setHidden:", 1); window.makeKeyAndVisible();
+    const s = scene(); if (!s) throw new Error("no scene for the window"); window = cls("UIWindow").alloc().initWithWindowScene_(s); host = cls("UIViewController").alloc().init(); host.view().setBackgroundColor_(color("clearColor"));
+    window.setWindowLevel_(LEVEL); window.setBackgroundColor_(color("clearColor")); window.setRootViewController_(host); whenGone(window, "setHidden:", 1);
   }
-  (nav || host).call("presentViewController:animated:completion:", what, true, null); if (!watch) watch = every(0.4, () => { try { look(); } catch (e) { log("look: " + e); hide(); } });
+  if (window.isHidden()) { before = app.keyWindow(); window.makeKeyAndVisible(); } if (!watch) watch = every(0.4, () => { try { look(); } catch (e) { log("look: " + e); hide(); } });
 }
+function present(what) { show(); (deck || host).call("presentViewController:animated:completion:", what, true, null); }
 function safely(fn) { try { fn(); } catch (e) { log(String(e)); try { tell("Not possible", String(e.message || e)); } catch (again) { log(String(again)); } } }
 
 // A script has no block for a button of an alert. iOS's own method tells which one it was
@@ -112,70 +119,81 @@ if (!hook("UIApplication", "sendAction:to:from:forEvent:", (self, orig, action, 
 
 const symbol = name => cls("UIImage").systemImageNamed_(name);
 function barButton(what, fn) {                     // a number: one of the system's; otherwise the name of a symbol
-  const item = cls("UIBarButtonItem").alloc(), b = typeof what === "number" ? item.call("initWithBarButtonSystemItem:target:action:", what, app, ACTION) : item.call("initWithImage:style:target:action:", symbol(what), 0, app, ACTION); if (what === "ellipsis") b.setAccessibilityLabel_("Actions"); b.setTag_(tapped(fn)); return b;
+  const item = cls("UIBarButtonItem").alloc(), b = typeof what === "number" ? item.call("initWithBarButtonSystemItem:target:action:", what, app, ACTION) : item.call("initWithImage:style:target:action:", symbol(what), 0, app, ACTION); if (typeof what === "string") b.setAccessibilityLabel_(what === "plus" ? "New Tab" : "Actions"); b.setTag_(tapped(fn)); return b;
 }
-function page(title, { right, left, fill }) {
-  const vc = cls("UIViewController").alloc().init(), item = vc.navigationItem(), me = { vc, fill }; vc.setTitle_(title); vc.view().setBackgroundColor_(color("clearColor")); if (right) item.setRightBarButtonItem_(right); if (left) { item.setHidesBackButton_(true); item.setLeftBarButtonItem_(left); }
-  if (nav) { pages = pages.slice(0, nav.viewControllers().length); pages.push(me); fill(me); nav.pushViewController_animated_(vc, true); return me; }
-  if (locked()) { log("not while the device is locked"); return me; }
-  item.setLeftBarButtonItem_(barButton(24, () => host.call("dismissViewControllerAnimated:completion:", true, null))); pages = [me]; fill(me);
-  const sheet = cls("UINavigationController").alloc().initWithRootViewController_(vc), how = sheet.sheetPresentationController(), D = cls("UISheetPresentationControllerDetent"); how.setDetents_([D.mediumDetent(), D.largeDetent()]); how.setPrefersGrabberVisible_(true); present(sheet); nav = sheet; return me;      // (the glass is the sheet's own)
+function page(title, { right = [], left, fill }, fresh) {       // fresh: in a tab of its own
+  const vc = cls("UIViewController").alloc().init(), item = vc.navigationItem(), me = { vc, fill }; if (!left) right = [...right, barButton("plus", () => choose(true))]; vc.setTitle_(title); vc.view().setBackgroundColor_(color("clearColor")); item.setRightBarButtonItems_(right); if (left) { item.setHidesBackButton_(true); item.setLeftBarButtonItem_(left); }
+  if (deck && !fresh) { const t = tab(); trim(t); t.pages.push(me); fill(me); t.nav.pushViewController_animated_(vc, true); return me; }
+  if (locked()) { log("not while the device is locked"); return me; } if (tabs.length >= TABS) throw new Error(`${TABS} tabs are the most. Close one first.`);
+  item.setLeftBarButtonItem_(barButton(24, closeTab)); fill(me); const nav = cls("UINavigationController").alloc().initWithRootViewController_(vc), tabItem = cls("UITabBarItem").alloc().call("initWithTitle:image:tag:", title, symbol("folder"), 0); nav.setTabBarItem_(tabItem); tabs.push({ nav, item: tabItem, title, pages: [me] });
+  if (deck) { arrange(tabs.length - 1); show(); return me; }
+  const sheet = cls("UITabBarController").alloc().init(), how = sheet.sheetPresentationController(), D = cls("UISheetPresentationControllerDetent"); sheet.view().setBackgroundColor_(color("clearColor")); how.setDetents_([D.mediumDetent(), D.largeDetent()]); how.setPrefersGrabberVisible_(true); deck = sheet; arrange(0); show(); host.call("presentViewController:animated:completion:", sheet, true, null); return me;      // (the glass is the sheet's own)
 }
-const again = () => { if (!nav) return; pages = pages.slice(0, nav.viewControllers().length); const me = pages[pages.length - 1]; if (me) me.fill(me); };
-const back = () => { if (nav) { nav.setModalInPresentation_(false); nav.popViewControllerAnimated_(true); after(0.4, () => safely(again)); } };
-function rows(me, list, note) {                    // list: [symbol, title, subtitle, fn]
-  if (me.scroll) me.scroll.removeFromSuperview(); const view = me.vc.view(), [, , w, h] = view.bounds(), scroll = me.scroll = cls("UIScrollView").alloc().initWithFrame_([0, 0, w, h]); scroll.setAutoresizingMask_(18); scroll.setAlwaysBounceVertical_(true); view.addSubview_(scroll); let y = 8;
+const forget = me => { for (const tag of me.tags || []) taps.delete(tag); me.tags = []; }, trim = t => { t.pages.splice(t.nav.viewControllers().length).forEach(forget); };      // (the pages one has gone back from)
+function arrange(index) { deck.setViewControllers_animated_(tabs.map(t => t.nav), false); deck.setSelectedIndex_(index); bar(); current = index; }
+// While an editor is open no swipe may throw the text away, nor a tap on its own tab, which goes back to the tab's first page
+function bar() { const typing = editing(); deck.setModalInPresentation_(typing); deck.setTabBarHidden_animated_(typing || tabs.length < 2, false); }
+function closeTab() { if (tabs.length < 2) { host.call("dismissViewControllerAnimated:completion:", true, null); return; } const i = Number(deck.selectedIndex()); tabs.splice(i, 1)[0].pages.forEach(forget); arrange(Math.max(0, i - 1)); again(); }
+const again = () => { if (!deck) return; const t = tab(); trim(t); const me = t.pages[t.pages.length - 1]; if (me) me.fill(me); };
+const back = (t = tab()) => { if (!tabs.includes(t)) return; t.nav.popViewControllerAnimated_(true); bar(); after(0.4, () => safely(again)); };
+function rows(me, list, note) {                    // list: [symbol, title, subtitle, fn]; fn gets a function that changes the symbol
+  const old = me.scroll && me.scroll.contentOffset(); if (me.scroll) me.scroll.removeFromSuperview(); forget(me); me.most = me.most || ROWS;
+  const view = me.vc.view(), [, , w, h] = view.bounds(), scroll = me.scroll = cls("UIScrollView").alloc().initWithFrame_([0, 0, w, h]); scroll.setAutoresizingMask_(18); scroll.setAlwaysBounceVertical_(true); view.addSubview_(scroll); let y = 8;
   if (note) { const l = cls("UILabel").alloc().initWithFrame_([20, y, w - 40, 60]); l.setAutoresizingMask_(2); l.setNumberOfLines_(3); l.setText_(note); l.setTextColor_(color("secondaryLabelColor")); l.setFont_(cls("UIFont").systemFontOfSize_(13)); scroll.addSubview_(l); y += 64; }
-  const add = from => {
-    for (const [image, title, subtitle, fn] of list.slice(from, from + ROWS)) put(image, title, subtitle, fn);
-    const left = list.length - from - ROWS; if (left > 0) { const at = y; put("ellipsis.circle", "Show more", left + " left", () => { more.removeFromSuperview(); y = at; add(from + ROWS); }); } scroll.setContentSize_([0, y + 24]);
-  }; let more = null;
-  const put = (image, title, subtitle, fn) => {
+  const left = list.length - me.most; for (const [image, title, subtitle, fn] of left > 0 ? [...list.slice(0, me.most), ["ellipsis.circle", "Show more", left + " left", () => { me.most += ROWS; me.fill(me); }]] : list) {
     const c = cls("UIButtonConfiguration").plainButtonConfiguration(); c.setTitle_(title); c.setSubtitle_(subtitle); c.setImage_(symbol(image)); c.setImagePadding_(12); c.setTitleLineBreakMode_(5); c.setSubtitleLineBreakMode_(5); c.setBaseForegroundColor_(color("labelColor")); c.setContentInsets_([8, 20, 8, 20]);
-    const b = more = cls("UIButton").call("buttonWithConfiguration:primaryAction:", c, null); b.setFrame_([0, y, w, 58]); b.setAutoresizingMask_(2); b.setContentHorizontalAlignment_(4); b.setTag_(tapped(fn)); b.call("addTarget:action:forControlEvents:", app, ACTION, 64); scroll.addSubview_(b); y += 58;
-  }; add(0);
+    const b = cls("UIButton").call("buttonWithConfiguration:primaryAction:", c, null), mark = name => { c.setImage_(symbol(name)); b.setConfiguration_(c); }; b.setFrame_([0, y, w, 58]); b.setAutoresizingMask_(2); b.setContentHorizontalAlignment_(4); me.tags.push(tapped(() => fn(mark))); b.setTag_(count); b.call("addTarget:action:forControlEvents:", app, ACTION, 64); scroll.addSubview_(b); y += 58;
+  }
+  scroll.setContentSize_([0, y + 24]); if (old) scroll.setContentOffset_([0, Math.min(old[1], Math.max(0, y + 24 - h))]);       // (the place in the list stays)
 }
 
 // ================================================= the pages =================================================
 const clean = path => { const p = path.trim().replace(/\/+/g, "/").replace(/(.)\/$/, "$1"); if (!p.startsWith("/")) throw new Error("A path begins with /"); return p; };
-function choose() {                                // an app, or a folder by its path
+const PLACES = ["/var/mobile", "/var/mobile/Documents", "/var/mobile/Library", "/var/mobile/Library/Preferences", "/var/mobile/Media", "/var", "/Library", "/Applications", "/System/Library", "/"];
+function folders() { page("Folders", { fill: me => rows(me, [["keyboard", "Type a Path…", "Any other folder", () => ask("Open Folder", null, [CANCEL, ["Open", text => { const path = clean(text); if (!names(path)) throw new Error("No such folder, or iOS does not allow it: " + path); folder(path); }]], "/var/mobile")], ...PLACES.filter(p => names(p)).map(p => ["folder", lastOf(p), p, () => folder(p)])]) }); }
+function choose(fresh) {                           // an app, or a folder
   page("Files", { fill: me => {
     const list = cls("LSApplicationWorkspace").defaultWorkspace().allInstalledApplications().map(p => ({ id: String(p.applicationIdentifier()), name: String(p.localizedName() || p.applicationIdentifier()), user: p.applicationType() === "User" }));
     list.sort((a, b) => b.user - a.user || a.name.localeCompare(b.name));
-    rows(me, [["folder.badge.gearshape", "Open Folder…", "Any folder, by its path", () => ask("Open Folder", "For example /var/mobile/Library", [CANCEL, ["Open", text => { const path = clean(text); if (!names(path)) throw new Error("No such folder, or iOS does not allow it: " + path); folder(path); }]], "/var/mobile")],
-      ...list.map(a => [a.user ? "app" : "gearshape", a.name, a.id, () => places(a.id)])]);
-  } });
+    rows(me, [["folder.badge.gearshape", "Folders…", "Choose one, or type its path", folders], ...list.map(a => [a.user ? "app" : "gearshape", a.name, a.id, () => places(a.id)])]);
+  } }, fresh);
 }
-function places(id) {                              // the folders of one app
+function places(id, fresh) {                       // the folders of one app
   const p = cls("LSApplicationProxy").applicationProxyForIdentifier_(id); if (!p) throw new Error("This app is not there any more.");
   page(String(p.localizedName() || id), { fill: me => {
     const list = [["Data", "folder", pathOf(p.dataContainerURL())], ["App (read only)", "app", pathOf(p.bundleURL())]], groups = read(() => p.groupContainerURLs()) || {}; for (const key of Object.keys(groups)) list.push([key, "folder.badge.person.crop", pathOf(groups[key])]);
     rows(me, list.filter(l => l[2]).map(([title, image, path]) => [image, title, path, () => folder(path, title)]), running(id) ? "The app is running. Close it in the app switcher before you change its files, or it can write over them." : null);
-  } });
+  } }, fresh);
 }
 function folder(path, title, inside) {             // inside: opened from the folder above it, so it can be renamed or deleted
-  page(title || lastOf(path), { right: barButton("ellipsis", () => folderMenu(path, inside)), fill: me => {
-    const found = names(path); if (!found) { rows(me, [], "iOS does not let SpringBoard read this folder, or it is gone."); return; }
+  const me = page(title || lastOf(path), { right: [barButton("ellipsis", () => folderMenu(path, inside, me))], fill: me => {
+    const found = names(path); if (!found) { rows(me, [], "iOS does not let SpringBoard read this folder, or it is gone."); return; } if (me.chosen) me.chosen = new Set(found.filter(name => me.chosen.has(name)));
     const list = found.map(name => ({ name, a: about(join(path, name)) })); list.sort((x, y) => isFolder(y.a) - isFolder(x.a) || x.name.localeCompare(y.name));
-    rows(me, list.map(({ name, a }) => { const here = join(path, name), dir = isFolder(a), link = !!a && a.NSFileType === "NSFileTypeSymbolicLink";
-      return [dir ? "folder" : link ? "link" : "doc", name, dir ? "Folder" : link ? "Link" : !a ? "" : size(a.NSFileSize) + " · " + new Date(stamp(a)).toLocaleString(), () => { if (dir) folder(here, name, true); else if (link && names(here)) fileMenu(here, true); else fileMenu(here); }]; }), list.length ? null : "This folder is empty.");
+    rows(me, list.map(({ name, a }) => { const here = join(path, name), dir = isFolder(a), link = !!a && a.NSFileType === "NSFileTypeSymbolicLink", dot = () => me.chosen.has(name) ? "checkmark.circle.fill" : "circle";
+      return [me.chosen ? dot() : dir ? "folder" : link ? "link" : "doc", name, dir ? "Folder" : link ? "Link" : !a ? "" : size(a.NSFileSize) + " · " + new Date(stamp(a)).toLocaleString(), mark => { if (me.chosen) { if (!me.chosen.delete(name)) me.chosen.add(name); mark(dot()); } else if (dir) folder(here, name, true); else fileMenu(here, link && !!names(here)); }]; }), me.chosen ? "Tap the files and folders, then … to copy, cut or delete them." : list.length ? null : "This folder is empty.");
   } });
 }
-function folderMenu(path, inside) {
+const called = paths => paths.length === 1 ? lastOf(paths[0]) : paths.length + " items";
+function folderMenu(path, inside, me) {
+  const here = tab(), select = set => { me.chosen = set; again(); };
+  if (me.chosen) { const paths = [...me.chosen].map(name => join(path, name)); ask(paths.length + " selected", path, [...(paths.length ? transfers(paths, () => select(null)) : []), ["Select All", () => select(new Set(names(path) || []))], ["Done", () => select(null)], CANCEL]); return; }
   const make = (title, old, how) => askName(title, old, name => { const to = join(path, name); if (about(to)) throw new Error("There is already something with this name."); allowed(how(to), to); again(); });
   ask(lastOf(path), path, [
+    ...(clip ? [["Paste " + called(clip.paths), () => paste(path)]] : []), ["Select", () => select(new Set())],
     ["New File", () => make("New File", "new.txt", to => files.call("createFileAtPath:contents:attributes:", to, null, null))],
     ["New Folder", () => make("New Folder", "New Folder", to => files.call("createDirectoryAtPath:withIntermediateDirectories:attributes:error:", to, false, null, null))],
-    ...(clip ? [["Paste " + lastOf(clip.path), () => paste(path)]] : []), ...(inside ? changes(path, back) : []), CANCEL]);
+    ...(inside ? [rename(path, () => back(here)), ...transfers([path], () => back(here), () => {})] : []), CANCEL]);
 }
-function fileMenu(path, toFolder) { ask(lastOf(path), path, [["Open", () => toFolder ? folder(path) : open(path)], ...changes(path, again), CANCEL]); }
-const changes = (path, done) => [
-  ["Rename", () => askName("Rename", lastOf(path), name => { const to = join(above(path), name); if (about(to) && name.toLowerCase() !== lastOf(path).toLowerCase()) throw new Error("There is already something with this name."); allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); done(); })],
-  ["Copy", () => { clip = { path }; }], ["Move", () => { clip = { path, move: true }; }],
-  ["Delete", () => ask("Delete " + lastOf(path) + "?", path + "\n\nThis cannot be undone.", [CANCEL, ["Delete", () => work(remove(path), done), 2]]), 2]];
+function fileMenu(path, toFolder) { ask(lastOf(path), path, [["Open", () => toFolder ? folder(path) : open(path)], rename(path, again), ...transfers([path], again), CANCEL]); }
+const rename = (path, done) => ["Rename", () => askName("Rename", lastOf(path), name => { const to = join(above(path), name); if (about(to) && name.toLowerCase() !== lastOf(path).toLowerCase()) throw new Error("There is already something with this name."); allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); done(); })];
+const transfers = (paths, deleted, kept = deleted) => [
+  ["Copy", () => { clip = { paths }; kept(); }], ["Cut", () => { clip = { paths, move: true }; kept(); }],
+  ["Delete", () => ask("Delete " + called(paths) + "?", paths.slice(0, 8).join("\n") + (paths.length > 8 ? "\n…" : "") + "\n\nThis cannot be undone.", [CANCEL, ["Delete", () => work((function* () { for (const path of paths) yield* remove(path); })(), deleted), 2]]), 2]];
 function paste(into) {
-  const { path, move } = clip; if (!about(path)) { clip = null; throw new Error("It is not there any more: " + path); } if (real(into) === real(path) || real(into).startsWith(real(path) + "/")) throw new Error("A folder cannot go into itself."); if (move && real(above(path)) === real(into)) { clip = null; return; }
-  const to = free(into, lastOf(path)); if (move) { allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); clip = null; again(); } else work(copy(path, to), again);
+  const { paths, move } = clip, target = real(into); for (const path of paths) { if (!about(path)) throw new Error("It is not there any more: " + path); if (isFolder(about(path)) && (target + "/").startsWith(real(path) + "/")) throw new Error("A folder cannot go into itself."); }
+  if (move) clip = null; work((function* () {
+    for (const path of paths) { if (move && real(above(path)) === target) continue; const to = free(into, lastOf(path)); if (move) { allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); yield; } else yield* copy(path, to); }
+  })(), again);
 }
 function open(link) {
   const path = real(link), a = about(path); if (!a || a.NSFileType !== "NSFileTypeRegular") throw new Error("This is not a file that can be opened.");       // (a pipe would wait for ever)
@@ -187,21 +205,21 @@ function open(link) {
   edit(path, name, text, binary || /^\s*(\ufeff)?<\?xml[^]*<plist/.test(text.slice(0, 500)), stamp(a));
 }
 function edit(path, name, first, plist, time) {
-  let field = null, original = first; const now = () => String(field.text() || "");
+  let field = null, original = first; const now = () => String(field.text() || ""), leave = () => { me.editing = false; back(); };
   const write = () => {
     const text = now(), data = dataOf(utf8(text)); if (plist && cls("NSPropertyListSerialization").call("propertyListWithData:options:format:error:", data, 0, null, null) === null) throw new Error("Not saved: this is not a valid property list.");
-    allowed(data.call("writeToFile:options:error:", path, 1, null), path); back();       // (1: atomic, the old file stays until the new one is complete)
+    allowed(data.call("writeToFile:options:error:", path, 1, null), path); leave();       // (1: atomic, the old file stays until the new one is complete)
   };
-  page(name, {
-    left: barButton(1, () => { if (now() === original) back(); else ask("Discard your changes?", null, [["Keep Editing", null, 1], ["Discard", back, 2]]); }),
-    right: barButton(3, () => { if (stamp(about(path)) === time) write(); else ask("Replace the file?", "It was changed or deleted since you opened it.", [CANCEL, ["Replace", write, 2]]); }),
+  const me = page(name, {
+    left: barButton(1, () => { if (now() === original) leave(); else ask("Discard your changes?", null, [["Keep Editing", null, 1], ["Discard", leave, 2]]); }),
+    right: [barButton(3, () => { if (stamp(about(path)) === time) write(); else ask("Replace the file?", "It was changed or deleted since you opened it.", [CANCEL, ["Replace", write, 2]]); })],
     fill: me => {
       if (field) return; const view = me.vc.view(); field = cls("UITextView").alloc().initWithFrame_(view.bounds()); field.setBackgroundColor_(color("clearColor")); field.setFont_(cls("UIFont").call("monospacedSystemFontOfSize:weight:", 13, 0));
       for (const [set, v] of [["setAutocorrectionType:", 1], ["setAutocapitalizationType:", 0], ["setSpellCheckingType:", 1], ["setSmartQuotesType:", 1], ["setSmartDashesType:", 1], ["setSmartInsertDeleteType:", 1]]) field.call(set, v);
       field.setText_(first); original = now(); view.addSubview_(field); field.setTranslatesAutoresizingMaskIntoConstraints_(false);      // (as UIKit gives it back)
       for (const [a, b] of [[field.topAnchor(), view.topAnchor()], [field.leadingAnchor(), view.leadingAnchor()], [field.trailingAnchor(), view.trailingAnchor()], [field.bottomAnchor(), view.keyboardLayoutGuide().topAnchor()]]) a.constraintEqualToAnchor_(b).setActive_(true);
     } });
-  if (nav) nav.setModalInPresentation_(true);      // no swipe throws the text away
+  me.editing = true; bar();
 }
 
 // ================================================= where it opens from =================================================
@@ -209,15 +227,33 @@ const running = id => { const a = cls("SBApplicationController").sharedInstance(
 function info(id) {
   const p = cls("LSApplicationProxy").applicationProxyForIdentifier_(id); if (!p) throw new Error("iOS knows nothing about " + id); const bytes = Number(read(() => p.staticDiskUsage())) || 0;
   const lines = [["Version", read(() => p.shortVersionString())], ["Build", read(() => p.bundleVersion())], ["App size", bytes > 0 && size(bytes)], ["Running", running(id) ? "Yes" : "No"]].filter(l => l[1]).map(l => l.join(": "));
-  ask(String(p.localizedName() || id), [id, ...lines].join("\n"), [["Show File App", () => places(id)], ["Copy Bundle ID", () => cls("UIPasteboard").generalPasteboard().setString_(id)], CANCEL]);
+  ask(String(p.localizedName() || id), [id, ...lines].join("\n"), [["Show File App", () => places(id, true)], ["Copy Bundle ID", () => cls("UIPasteboard").generalPasteboard().setString_(id)], CANCEL]);
 }
 const menu = hook("SBHomeScreenController", "iconManager:applicationShortcutItemsForIconView:", (self, orig, manager, view) => {
   const items = orig(); if (!isOn || !items || !view.applicationBundleIdentifierForShortcuts()) return items;
   const item = cls("SBSApplicationShortcutItem").alloc().init(); item.setType_(TYPE); item.setLocalizedTitle_(NAME); item.setIcon_(cls("SBSApplicationShortcutSystemIcon").alloc().initWithSystemImageName_("folder")); return [...items, item];
 }) && hook("SBHomeScreenController", "iconManager:shouldActivateApplicationShortcutItem:atIndex:forIconView:", (self, orig, manager, item, index, view) => {
-  if (String(item.type()) !== TYPE) return orig(); const id = view.applicationBundleIdentifierForShortcuts(); if (id) after(0.45, () => safely(() => { hide(); info(String(id)); })); return 0;       // (the menu closes first)
+  if (String(item.type()) !== TYPE) return orig(); const id = view.applicationBundleIdentifierForShortcuts(); if (id) after(0.45, () => safely(() => info(String(id)))); return 0;       // (the menu closes first)
 });
+function start() { if (!isOn) return; if (locked()) { log("not while the device is locked"); return; } if (deck) show(); else { hide(); choose(true); } }      // (the tabs from before, if the lock had closed them)
 let flipped = !!pref("files");
-onPrefs(() => { const now = !!pref("files"); if (now === flipped) return; flipped = now; safely(() => { hide(); if (isOn) choose(); }); });
-onSwitch(on => { isOn = !!on; if (!on) hide(); });
+
+// ---- shake ---- the accelerometer, asked 20 times a second while the device is unlocked. A shake is three strong jolts
+// within 1.2 s, each against the one before; steps and bumps all go the same way
+const JOLT = { Light: 1.7, Normal: 2.2, Hard: 3 };    // in g, 1 is the device at rest
+let motion = null, stopMotion = null, strength = null;
+function feel() {
+  const limit = isOn ? JOLT[pref("shake")] : undefined; if (limit === strength) return; strength = limit; if (stopMotion) { stopMotion(); stopMotion = null; motion.stopAccelerometerUpdates(); } if (!limit) return;
+  if (!motion) { if (!cls("CMMotionManager")) cls("NSBundle").bundleWithPath_("/System/Library/Frameworks/CoreMotion.framework").load(); motion = cls("CMMotionManager").alloc().init(); motion.setAccelerometerUpdateInterval_(0.04); }
+  let turn = 0, rests = true, jolts = [], last = null;
+  stopMotion = every(0.05, () => {
+    if (turn++ % 20 === 0) { const now = locked(); if (now !== rests) { rests = now; if (rests) motion.stopAccelerometerUpdates(); else motion.startAccelerometerUpdates(); } } if (rests) return;
+    const data = motion.accelerometerData(); if (!data) { if (turn === 100) log("no answer from the accelerometer"); return; } const [x, y, z] = data.acceleration(), at = Date.now(); if (Math.hypot(x, y, z) < limit) return;
+    jolts = jolts.filter(t => at - t < 1200); if (!jolts.length || x * last[0] + y * last[1] + z * last[2] < 0) { jolts.push(at); last = [x, y, z]; } if (jolts.length < 3) return;
+    jolts = []; if (!window || window.isHidden()) { log("shaken"); safely(start); }
+  });
+}
+onPrefs(() => { safely(feel); const now = !!pref("files"); if (now !== flipped) { flipped = now; safely(start); } });
+onSwitch(on => { isOn = !!on; if (!on) hide(); safely(feel); });
+safely(feel);
 log(menu ? "ready" : "no menu on the icons of this iOS. Files in the settings of App Data Plus works");

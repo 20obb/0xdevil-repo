@@ -1,12 +1,13 @@
 {
   "id": "com.0xdevil.appdataplus",
   "name": "App Data Plus",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "0xdevil",
   "section": "System",
-  "description": "Beta. Touch and hold an app on the Home Screen, tap App Data Plus: what the app is, and its files. Look at them, edit text and property lists, make, rename, copy, move and delete. Or open any folder by its path.",
+  "description": "Beta. Touch and hold an app on the Home Screen, tap App Data Plus: what the app is, and its files. Look at them, edit text and property lists, make, rename, copy, cut, paste and delete, in tabs. Or open any folder. Shake the iPhone to open it from anywhere.",
   "prefs": [
     { "key": "files", "title": "Files (flip to open)", "kind": "switch", "default": false },
-    { "kind": "note", "title": "Flip Files, either way, to choose an app or a folder. Close an app before you change its files: a running one can write over them. Deleted files do not come back. Nothing opens while the iPhone is locked." }
+    { "key": "shake", "title": "Shake to open", "kind": "choice", "default": "Normal", "options": ["Off", "Light", "Normal", "Hard"] },
+    { "kind": "note", "title": "Flip Files, either way, or shake the iPhone, to choose an app or a folder. Light needs the least force; Off saves a little battery. Close an app before you change its files: a running one can write over them. Deleted files do not come back. Nothing opens while the iPhone is locked." }
   ]
 }
