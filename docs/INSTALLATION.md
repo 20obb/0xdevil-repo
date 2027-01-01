@@ -20,7 +20,7 @@ It goes on when JinSB is closed, until the next respring or restart; then tap In
 |---|---|
 | "not a jinsb source" | Open the address with `repo.json` at its end in Safari. If that is not JSON, use the second address |
 | Checksum mismatch | The server still had an old file. Wait ten minutes and refresh |
-| Installed, but no circles | Inject first. Then look in the **Log** tab for lines with `com.showmytouches.jinsb`: `ready` means that it started |
+| Installed, but no circles | Inject first. Then look in the log (first tab, **jinsb**) for lines with `com.showmytouches.jinsb`: `ready` means that it started |
 | `[UIApplication sendEvent:] cannot be hooked here` | This version of iOS or JinSB does not allow the hook |
 | `too many errors in a row` | The lines before say what failed. Please open an issue with them, your model and iOS version |
 | SpringBoard crashes | After the respring switch the tweak off before you inject, and please report it |
