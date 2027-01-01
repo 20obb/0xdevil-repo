@@ -5,14 +5,14 @@
  "packages": [
   {
    "author": "0xdevil",
-   "description": "Beta. Touch and hold an app on the Home Screen, tap App Data Plus: what the app is, and its files. Look at them, edit text and property lists, make, rename, copy, cut, paste and delete, in tabs. Or open any folder. Shake the iPhone to open it from anywhere.",
-   "file": "packages/com.0xdevil.appdataplus-0.3.1.json",
+   "description": "Beta. Touch and hold an app on the Home Screen, tap App Data Plus: what the app is, and its files. Look at them, edit text and property lists, make, rename, copy, cut, paste and delete, in tabs. Or open any folder. Shake the iPhone to open it from anywhere. Buttons to restart SpringBoard, userspace or the iPhone. No root.",
+   "file": "packages/com.0xdevil.appdataplus-0.4.0.json",
    "icon": "icons/com.0xdevil.appdataplus.png",
    "id": "com.0xdevil.appdataplus",
    "name": "App Data Plus",
    "section": "System",
-   "sha256": "28ae06dcf0b1f7ac6823aa033f25bf08ecb7cfd4cb035849e2973027913ced2c",
-   "version": "0.3.1"
+   "sha256": "febc5680a27af3bd2df35c4e58fb17f8e78e93757ce9e77514f65b80eb9c42e6",
+   "version": "0.4.0"
   },
   {
    "author": "0xdevil",
