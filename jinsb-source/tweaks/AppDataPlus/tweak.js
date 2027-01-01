@@ -168,15 +168,14 @@ function rows(me, list, note, top) {                    // list: [icon, title, s
 
 // ================================================= restarts =================================================
 // What SpringBoard may do itself, without root. The two restarts are SpringBoard's relaunch action: 1 restarts the render
-// server as well, 4 fades to black. Userspace is launchd's to restart; if it may not be asked from here, it says so.
+// server as well, 4 fades to black. There is no button for
+// userspace: launchd refuses SpringBoard (reboot3 gives 144, tried on iOS 27).
 const relaunch = options => cls("FBSSystemService").sharedService().call("sendActions:withResult:", cls("NSSet").setWithObject_(cls("SBSRelaunchAction").call("actionWithReason:options:targetURL:", "App Data Plus", options, null)), null);
 const POWER = [
   ["SpringBoard", "apps.iphone", "systemBlueColor", "Restart SpringBoard?", "The Home Screen starts again.", () => relaunch(4)],
   ["Respring", "arrow.clockwise", "systemGreenColor", "Respring?", "SpringBoard and the display server start again. Open apps close.", () => relaunch(5)],
-  ["Userspace", "arrow.triangle.2.circlepath", "systemOrangeColor", "Restart userspace?", "Everything but the kernel starts again. This is not tested, and iOS may refuse it.", () => {
-    const T = typeof __jinsb === "undefined" ? null : __jinsb.tools; if (!T) throw new Error("This needs \"Stay without jinsb\" (JinSB, first tab, gear)."); const code = Number(BigInt.asIntN(32, BigInt(T.C("reboot3", 0x2000000000000000n)))); if (code) throw new Error(`iOS does not let SpringBoard restart userspace (${code}). Respring or Reboot work without it.`); }],
   ["Reboot", "power", "systemRedColor", "Reboot the iPhone?", "You need your passcode afterwards.", () => cls("FBSystemService").sharedInstance().shutdownAndReboot_(true)]];
-function power(scroll, y, w) {                     // four round buttons with their names
+function power(scroll, y, w) {                     // round buttons with their names
   const wide = (w - 24) / POWER.length, C = cls("UIButtonConfiguration"), tags = [];
   POWER.forEach(([name, image, tint, title, message, run], i) => {
     const c = C.respondsToSelector_("glassButtonConfiguration") ? C.glassButtonConfiguration() : C.grayButtonConfiguration(); c.setImage_(symbol(image)); c.setBaseForegroundColor_(color(tint)); c.setCornerStyle_(4);
