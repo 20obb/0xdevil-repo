@@ -50,7 +50,9 @@ const dataOf = bytes => cls("NSData").alloc().call("initWithBase64EncodedString:
 // (Neither gives root.) Asked for the folder in which something changes, with all links followed
 const OWN = /^\/var\/mobile\/Containers\/(Data|Shared)\/[^\/]+\/[^\/]+(\/|$)/, readOnly = folder => pref("mode") !== "Rootful" && !OWN.test(real(folder).replace(/^\/private\//, "/"));
 function mayChange(...folders) { if (folders.some(readOnly)) throw new Error("Rootless mode only reads here. To change it, choose Rootful under Mode in the settings of App Data Plus."); }
-function allowed(done, what) { if (!done) throw new Error("iOS did not allow it: " + what); }
+// The system volume (/, /System, /Applications ...) is sealed: not even root writes there
+const sealed = folder => !files.isWritableFileAtPath_(folder);
+function allowed(done, what) { if (!done) throw new Error("iOS did not allow it: " + what + (sealed(above(what)) ? "\n\nIts folder is locked by iOS itself, in Rootful too. Try under /var/mobile, or in the Data of an app." : "")); }
 function free(folder, name) {                     // a name that is not taken: "a.txt", "a 2.txt", "a 3.txt"
   const dot = name.lastIndexOf("."), [stem, end] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""]; let path = join(folder, name); for (let i = 2; about(path); i++) path = join(folder, `${stem} ${i}${end}`); return path;
 }
@@ -221,7 +223,7 @@ for (const [c, sel] of [["SBKeyboardFocusCoordinator", "shouldAllowInteractionTr
 // ================================================= the pages =================================================
 const clean = path => { const p = path.trim().replace(/\/+/g, "/").replace(/(.)\/$/, "$1"); if (!p.startsWith("/")) throw new Error("A path begins with /"); return p; };
 const PLACES = ["/var/mobile", "/var/mobile/Documents", "/var/mobile/Library", "/var/mobile/Library/Preferences", "/var/mobile/Media", "/var", "/Library", "/Applications", "/System/Library", "/"];
-function folders() { page("Folders", { fill: me => rows(me, [["keyboard", "Type a Path…", "Any other folder", () => ask("Open Folder", null, [CANCEL, ["Open", text => { const path = clean(text); if (!names(path)) throw new Error("No such folder, or iOS does not allow it: " + path); folder(path); }]], "/var/mobile")], ...PLACES.filter(p => names(p)).map(p => ["folder", lastOf(p), p, () => folder(p)])]) }); }
+function folders() { page("Folders", { fill: me => rows(me, [["keyboard", "Type a Path…", "Any other folder", () => ask("Open Folder", null, [CANCEL, ["Open", text => { const path = clean(text); if (!names(path)) throw new Error("No such folder, or iOS does not allow it: " + path); folder(path); }]], "/var/mobile")], ...PLACES.filter(p => names(p)).map(p => ["folder", lastOf(p), p + (sealed(p) ? " · locked by iOS" : ""), () => folder(p)])]) }); }
 function choose(fresh) {                           // an app, or a folder
   page("Files", { fill: me => {
     const list = cls("LSApplicationWorkspace").defaultWorkspace().allInstalledApplications().map(p => ({ id: String(p.applicationIdentifier()), name: String(p.localizedName() || p.applicationIdentifier()), user: p.applicationType() === "User" }));
@@ -241,7 +243,7 @@ function folder(path, title, inside) {             // inside: opened from the fo
     const found = names(path); if (!found) { rows(me, [], "iOS does not let SpringBoard read this folder, or it is gone."); return; } if (me.chosen) me.chosen = new Set(found.filter(name => me.chosen.has(name)));
     const list = found.map(name => ({ name, a: about(join(path, name)) })); list.sort((x, y) => isFolder(y.a) - isFolder(x.a) || x.name.localeCompare(y.name));
     rows(me, list.map(({ name, a }) => { const here = join(path, name), dir = isFolder(a), link = !!a && a.NSFileType === "NSFileTypeSymbolicLink", dot = () => me.chosen.has(name) ? "checkmark.circle.fill" : "circle";
-      return [dir ? /\.app$/.test(name) ? "app" : kindOf(name, "folder") : link ? "link" : kindOf(name, "file"), name, dir ? "Folder" : link ? "Link" : !a ? "" : size(a.NSFileSize) + " · " + new Date(stamp(a)).toLocaleString(), mark => { if (me.chosen) { if (!me.chosen.delete(name)) me.chosen.add(name); mark(dot()); } else if (dir) folder(here, name, true); else fileMenu(here, link && !!names(here)); }, me.chosen && dot()]; }), me.chosen ? "Tap the files and folders, then … to copy, cut or delete them." : readOnly(path) ? "Rootless mode: this folder is for reading." : list.length ? null : "This folder is empty.");
+      return [dir ? /\.app$/.test(name) ? "app" : kindOf(name, "folder") : link ? "link" : kindOf(name, "file"), name, dir ? "Folder" : link ? "Link" : !a ? "" : size(a.NSFileSize) + " · " + new Date(stamp(a)).toLocaleString(), mark => { if (me.chosen) { if (!me.chosen.delete(name)) me.chosen.add(name); mark(dot()); } else if (dir) folder(here, name, true); else fileMenu(here, link && !!names(here)); }, me.chosen && dot()]; }), me.chosen ? "Tap the files and folders, then … to copy, cut or delete them." : readOnly(path) ? "Rootless mode: this folder is for reading." : sealed(path) ? "Locked by iOS: for reading only, in Rootful too." : list.length ? null : "This folder is empty.");
   } });
 }
 const called = paths => paths.length === 1 ? lastOf(paths[0]) : paths.length + " items";
