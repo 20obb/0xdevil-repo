@@ -5,17 +5,6 @@
  "packages": [
   {
    "author": "0xdevil",
-   "description": "Beta. A console on the iPhone: look at files, and SSH to a computer with a password. No root and no local shell. It reads what iOS lets SpringBoard read, and changes nothing.",
-   "file": "packages/com.0xdevil.term-0.1.0.json",
-   "icon": "icons/com.0xdevil.term.png",
-   "id": "com.0xdevil.term",
-   "name": "0xTerm",
-   "section": "System",
-   "sha256": "dadd4c6bd8b939fcb36dc44801eb74bfc17ebb9f4637c4f32ba5aa527defc4d3",
-   "version": "0.1.0"
-  },
-  {
-   "author": "0xdevil",
    "description": "Shows a circle under every finger, on the home screen and in apps. After the original ShowMyTouches by dvntm.",
    "file": "packages/com.showmytouches.jinsb-1.0.1.json",
    "icon": "icons/com.showmytouches.jinsb.png",
@@ -24,6 +13,17 @@
    "section": "System",
    "sha256": "201c6e1a4d25c4e138f690fa6805932c89316dc84972f0f2f1636b188c90b16b",
    "version": "1.0.1"
+  },
+  {
+   "author": "0xdevil",
+   "description": "Beta. A terminal on the iPhone, with tabs, light and dark: look at files, and SSH to a computer with a password. No root and no local shell. It reads what iOS lets SpringBoard read, and changes nothing.",
+   "file": "packages/com.0xdevil.term-0.2.0.json",
+   "icon": "icons/com.0xdevil.term.png",
+   "id": "com.0xdevil.term",
+   "name": "Terminal",
+   "section": "System",
+   "sha256": "b97ee2c5e85fd3cfce9f38ca72b8d372fd9af276e20439c8677f120b830153d9",
+   "version": "0.2.0"
   }
  ]
 }
