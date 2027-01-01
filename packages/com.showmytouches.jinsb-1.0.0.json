@@ -1,0 +1,102 @@
+{
+ "name": "ShowMyTouches",
+ "description": "Shows a circle under every finger, on the home screen and in apps. A JavaScript rewrite of dvntm's ShowMyTouches.",
+ "id": "com.showmytouches.jinsb",
+ "version": "1.0.0",
+ "author": "ShowMyTouches-JinSB, after dvntm",
+ "section": "System",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Enable ShowMyTouches",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "touchSize",
+   "title": "Touch size (pt)",
+   "kind": "slider",
+   "default": 40,
+   "min": 20,
+   "max": 100,
+   "step": 1
+  },
+  {
+   "key": "touchOpacity",
+   "title": "Touch opacity (%)",
+   "kind": "slider",
+   "default": 100,
+   "min": 10,
+   "max": 100,
+   "step": 5
+  },
+  {
+   "key": "touchColor",
+   "title": "Touch color",
+   "kind": "choice",
+   "default": "System",
+   "options": [
+    "System",
+    "White",
+    "Black",
+    "Gray",
+    "Red",
+    "Orange",
+    "Yellow",
+    "Green",
+    "Teal",
+    "Blue",
+    "Purple",
+    "Pink"
+   ]
+  },
+  {
+   "key": "borderWidth",
+   "title": "Border width (pt)",
+   "kind": "slider",
+   "default": 3,
+   "min": 0,
+   "max": 10,
+   "step": 0.5
+  },
+  {
+   "key": "borderColor",
+   "title": "Border color",
+   "kind": "choice",
+   "default": "Gray",
+   "options": [
+    "White",
+    "Black",
+    "Gray",
+    "Red",
+    "Orange",
+    "Yellow",
+    "Green",
+    "Teal",
+    "Blue",
+    "Purple",
+    "Pink"
+   ]
+  },
+  {
+   "key": "fadeAnimation",
+   "title": "Fade animation",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "fadeDuration",
+   "title": "Fade duration (s)",
+   "kind": "slider",
+   "default": 0.3,
+   "min": 0.1,
+   "max": 3,
+   "step": 0.1
+  },
+  {
+   "title": "Changes apply from the next touch. \"System\" is the translucent gray of the original; it follows the light and dark appearance. The defaults are those of the original tweak.",
+   "kind": "note"
+  }
+ ],
+ "script": "// ShowMyTouches for jinsb - a circle under every finger.\n// A rewrite in JavaScript of dvntm's tweak (https://github.com/dayanch96/ShowMyTouches); no code of it is used.\n//\n// SpringBoard gets every touch of the device, also those on apps, through the window of the system gestures. Like the\n// original, this looks at them in -[UIApplication sendEvent:], after the original method has run. The circles are in a\n// window of our own that takes no touches. docs/ARCHITECTURE.md says why it is built this way.\n\nconst BEGAN = 0, MOVED = 1, ENDED = 3, CANCELLED = 4;     // UITouchPhase\nconst LEVEL = 100000000;                                  // above everything, as NetHUD's window\nconst RELEASE_SCALE = 1.5;                                // the circle grows while it fades, as in the original\nconst SAME_FINGER = 1;                                    // pt: one finger can be a touch in two windows\nconst REST = 5;                                           // seconds without a touch until the window is hidden\nconst MOST_ERRORS = 5;\n\nconst PALETTE = {\n  White: [1, 1, 1], Black: [0, 0, 0], Gray: [0.5, 0.5, 0.5], Red: [1, 0.23, 0.19], Orange: [1, 0.58, 0], Yellow: [1, 0.8, 0],\n  Green: [0.2, 0.78, 0.35], Teal: [0.19, 0.69, 0.78], Blue: [0, 0.48, 1], Purple: [0.69, 0.32, 0.87], Pink: [1, 0.18, 0.33],\n};\n\n// ---- settings ----\nlet look = null, switchedOn = true, enabled = true, errors = 0;\n\nfunction number(key, low, high, other) {\n  const raw = pref(key), n = typeof raw === \"string\" && !raw.trim() ? NaN : Number(raw);\n  return raw === null || raw === undefined || !Number.isFinite(n) ? other : Math.min(high, Math.max(low, n));\n}\nfunction flag(key, other) { const raw = pref(key); return raw === null || raw === undefined ? other : !!raw; }\nfunction paint(name, other) {\n  const [r, g, b] = Object.prototype.hasOwnProperty.call(PALETTE, name) ? PALETTE[name] : PALETTE[other];\n  return cls(\"UIColor\").colorWithRed_green_blue_alpha_(r, g, b, 1);\n}\nfunction readSettings() {\n  const size = number(\"touchSize\", 20, 100, 40), fill = pref(\"touchColor\");\n  enabled = flag(\"enabled\", true);\n  look = {\n    size, opacity: number(\"touchOpacity\", 10, 100, 100) / 100,\n    fill: Object.prototype.hasOwnProperty.call(PALETTE, fill) ? paint(fill) : cls(\"UIColor\").secondaryLabelColor(),       // \"System\": what the original uses\n    // (a colour owns its CGColor, so the border's colour is held here. It is never one of the system's dynamic colours)\n    border: paint(pref(\"borderColor\"), \"Gray\"), borderWidth: Math.min(number(\"borderWidth\", 0, 10, 3), size / 2),\n    fade: flag(\"fadeAnimation\", true) ? number(\"fadeDuration\", 0.1, 3, 0.3) : 0,\n  };\n}\n\n// ---- the window ----\nlet overlay = null, space = null, resting = false;\n\nfunction sceneOn(screen) {                                // SpringBoard has more scenes than that of its interface\n  let best = null, most = -1;\n  for (const s of cls(\"UIApplication\").sharedApplication().connectedScenes().allObjects()) {\n    if (!s.isKindOfClass_(cls(\"UIWindowScene\")) || !s.screen().isEqual_(screen)) continue;\n    const n = (s.activationState() === 0 ? 1 : 0) + (s.session().role() === \"UIWindowSceneSessionRoleApplication\" ? 2 : 0);\n    if (n > most) { most = n; best = s; }\n  }\n  return best;\n}\n// The render server must not find our layers under a finger: the touch would go to SpringBoard instead of the app.\nfunction passThrough(layer) { if (layer.respondsToSelector_(\"setAllowsHitTesting:\")) layer.setAllowsHitTesting_(false); }\n\nfunction ready(touched) {                                 // the window is there, and on the display of the touched one\n  if (overlay && active.size) return true;\n  const screen = touched.screen();\n  if (overlay) {\n    const s = overlay.windowScene();\n    if (!s || s.activationState() === -1 || !s.screen().isEqual_(screen)) dropOverlay();\n  }\n  if (!overlay) {\n    const scene = sceneOn(screen); if (!scene) return false;\n    space = screen.fixedCoordinateSpace();\n    overlay = cls(\"UIWindow\").alloc().initWithWindowScene_(scene);\n    overlay.setFrame_(space.bounds()); overlay.setWindowLevel_(LEVEL);\n    overlay.setBackgroundColor_(cls(\"UIColor\").clearColor()); overlay.setUserInteractionEnabled_(false);\n    passThrough(overlay.layer()); whenGone(overlay, \"setHidden:\", 1);\n  }\n  if (overlay.isHidden()) overlay.setHidden_(false);       // (a new window is; it can also be after the phone was locked)\n  return true;\n}\nfunction dropOverlay() {\n  const w = overlay, views = [...fading]; overlay = null; space = null; fading.clear(); if (!w) return;\n  w.setHidden_(true); for (const view of views) view.removeFromSuperview();\n}\nfunction restSoon() {                                     // an empty window is not left on the screen; one timer at most\n  if (resting || active.size || fading.size) return;\n  resting = true;\n  after(REST, () => {\n    resting = false; if (!overlay || active.size || fading.size) return;\n    const quiet = (Date.now() - lastTouch) / 1000; if (quiet < REST - 0.5) { restSoon(); return; }\n    overlay.setHidden_(true);\n  });\n}\n\n// ---- the circles ----\nconst active = new Map(), fading = new Set();             // touch -> { window, circle }; views on their way out\nlet lastTouch = 0;\n\nfunction animate(seconds, change) {                       // (a script cannot give UIKit a block)\n  const V = cls(\"UIView\"); V.beginAnimations_context_(null, null);\n  try { V.setAnimationDuration_(seconds); change(); } finally { V.commitAnimations(); }\n}\nfunction makeCircle(x, y) {\n  const view = cls(\"UIView\").alloc().initWithFrame_([0, 0, look.size, look.size]), layer = view.layer();\n  view.setUserInteractionEnabled_(false); passThrough(layer);\n  view.setBackgroundColor_(look.fill); layer.setCornerRadius_(look.size / 2);\n  if (look.borderWidth > 0) { layer.setBorderWidth_(look.borderWidth); layer.setBorderColor_(look.border.CGColor()); }\n  view.setCenter_([x, y]); view.setAlpha_(look.fade ? 0 : look.opacity); overlay.addSubview_(view);\n  if (look.fade) { const { opacity, fade } = look; animate(Math.min(0.12, fade / 2), () => view.setAlpha_(opacity)); }\n  return { view, x, y, touches: 0 };\n}\nfunction removeCircle({ view }) {\n  if (!look.fade) { view.removeFromSuperview(); return; }\n  fading.add(view);\n  after(look.fade + 0.05, () => { if (fading.delete(view)) view.removeFromSuperview(); restSoon(); });\n  animate(look.fade, () => { view.setAlpha_(0); view.setTransform_([RELEASE_SCALE, 0, 0, RELEASE_SCALE, 0, 0]); });\n}\n\n// ---- the touches ----\n// In SpringBoard the same touch is the same JavaScript object each time; where jinsb runs the script it is not.\nfunction known(touch) {\n  if (active.has(touch)) return touch;\n  for (const t of active.keys()) if (t.isEqual_(touch)) return t;\n  return null;\n}\nconst where = (touch, window) => window.convertPoint_toCoordinateSpace_(touch.locationInView_(window), space);\n\nfunction ended(touch) {\n  const entry = active.get(touch); active.delete(touch);\n  if (--entry.circle.touches === 0) removeCircle(entry.circle);\n}\nfunction began(touch) {\n  const old = known(touch); if (old) ended(old);          // UIKit uses a touch again\n  for (const t of [...active.keys()]) if (t.phase() >= ENDED) ended(t);        // one whose end never came here\n  const window = touch.window(); if (!window || !ready(window)) return;\n  const [x, y] = where(touch, window); let circle = null;\n  for (const e of active.values()) if (Math.abs(e.circle.x - x) < SAME_FINGER && Math.abs(e.circle.y - y) < SAME_FINGER) { circle = e.circle; break; }\n  if (!circle) circle = makeCircle(x, y);\n  circle.touches++; active.set(touch, { window, circle }); errors = 0;\n}\nfunction moved(touch) {\n  const key = known(touch); if (!key) return;\n  const { window, circle } = active.get(key), [x, y] = where(touch, window);\n  if (Math.abs(circle.x - x) < 0.1 && Math.abs(circle.y - y) < 0.1) return;     // (its touch in the other window was first)\n  circle.x = x; circle.y = y; circle.view.setCenter_([x, y]);\n}\nfunction follow(event) {\n  if (!event || event.type() !== 0) return;               // UIEventTypeTouches\n  const all = event.allTouches(); if (!all) return;\n  lastTouch = Date.now();\n  for (const touch of all.allObjects()) {\n    const phase = touch.phase();\n    if (phase === MOVED) moved(touch);\n    else if (phase === BEGAN) began(touch);\n    else if (phase === ENDED || phase === CANCELLED) { const key = known(touch); if (key) ended(key); }\n  }\n  restSoon();\n}\n\n// ---- on and off ----\nfunction clear() {                                        // nothing of ours stays on the screen\n  const circles = new Set([...active.values()].map(e => e.circle)); active.clear();\n  for (const c of circles) try { c.view.removeFromSuperview(); } catch (e) { log(\"clear: \" + e); }\n  try { dropOverlay(); } catch (e) { log(\"clear: \" + e); }\n}\nfunction apply() { errors = 0; readSettings(); if (!switchedOn || !enabled) clear(); }\n\nreadSettings();\nif (!hook(\"UIApplication\", \"sendEvent:\", (self, orig, event) => {\n  orig();                                                 // first, and always: SpringBoard's touches do not depend on us\n  if (!switchedOn || !enabled || errors >= MOST_ERRORS) return;\n  try { follow(event); } catch (e) {\n    clear(); log(\"touch: \" + e);                          // (a circle that was half made goes with the window)\n    if (++errors === MOST_ERRORS) log(\"too many errors in a row: off until a setting or the switch is changed\");\n  }\n})) throw new Error(\"-[UIApplication sendEvent:] cannot be hooked here\");\nonPrefs(apply);\nonSwitch(on => { switchedOn = on; apply(); });\nlog(\"ready\");\n"
+}
