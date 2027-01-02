@@ -27,7 +27,7 @@ jobs:
         run: MAKE=gmake bash sileo/build.sh
       - name: Leave it on sileo-build
         run: |
-          mkdir /tmp/out && cd jinsb-source/web && cp -R debs Packages Packages.gz Release CydiaIcon.png /tmp/out/ && cd /tmp/out
+          mkdir /tmp/out && cd jinsb-source/web && cp -R debs Packages.gz Release CydiaIcon.png /tmp/out/ && cd /tmp/out
           git init -q -b sileo-build
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

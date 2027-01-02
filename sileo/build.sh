@@ -11,4 +11,5 @@ for t in */Makefile; do t=$(dirname "$t"); w=/tmp/sileo-$t; rm -rf "$w"; mkdir -
  cp "$w/sileo/$t"/packages/*.deb "$out/debs/"; done
 cd "$out"; dpkg-scanpackages -m debs > Packages; gzip -9nkf Packages
 { printf 'Origin: 0xdevil repo\nLabel: 0xdevil repo\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm64\nComponents: main\nDescription: Tweaks by 0xdevil\nSHA256:\n'; for f in Packages Packages.gz; do printf ' %s %s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$(wc -c < "$f" | tr -d ' ')" "$f"; done; } > Release
-cp ../icon.png CydiaIcon.png; cat Packages
+cat Packages; rm Packages       # Sileo takes Packages.gz; on Windows a file "Packages" and the folder "packages" of the JinSB source cannot be together
+cp ../icon.png CydiaIcon.png

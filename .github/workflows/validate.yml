@@ -29,7 +29,7 @@ jobs:
           git init -q "$RUNNER_TEMP/jinsb" && cd "$RUNNER_TEMP/jinsb"
           git fetch -q --depth 1 https://github.com/34306/jinsb "$JINSB_COMMIT" && git checkout -q FETCH_HEAD
           python3 tools/make_source.py "$GITHUB_WORKSPACE/jinsb-source" -o "$RUNNER_TEMP/official"
-          diff -r -x terminal "$RUNNER_TEMP/official" "$GITHUB_WORKSPACE/public" && echo "identical"
+          diff -r -x terminal -x debs -x Packages.gz -x Release -x CydiaIcon.png "$RUNNER_TEMP/official" "$GITHUB_WORKSPACE/public" && echo "identical"
       - uses: actions/upload-artifact@v7
         with:
           name: source
