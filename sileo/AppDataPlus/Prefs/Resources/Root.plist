@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>App Data Plus</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>action</key>
+			<string>openFiles</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>Files</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Rootless: files of apps can be changed, the system is only read. Rootful: also what iOS lets SpringBoard change; a wrong change to the system can need a restore. Neither is root.</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.0xdevil.appdataplus/changed</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>Rootless</string>
+			<key>defaults</key>
+			<string>com.0xdevil.appdataplus</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>mode</string>
+			<key>label</key>
+			<string>Mode</string>
+			<key>validTitles</key>
+			<array><string>Rootless</string><string>Rootful</string></array>
+			<key>validValues</key>
+			<array><string>Rootless</string><string>Rootful</string></array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Light needs the least force; Off saves a little battery. If the keyboard of iOS does not come up, choose Built in.</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.0xdevil.appdataplus/changed</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>Light</string>
+			<key>defaults</key>
+			<string>com.0xdevil.appdataplus</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>shake</string>
+			<key>label</key>
+			<string>Shake to open</string>
+			<key>validTitles</key>
+			<array><string>Off</string><string>Light</string><string>Normal</string><string>Hard</string></array>
+			<key>validValues</key>
+			<array><string>Off</string><string>Light</string><string>Normal</string><string>Hard</string></array>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.0xdevil.appdataplus/changed</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>iOS</string>
+			<key>defaults</key>
+			<string>com.0xdevil.appdataplus</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>keyboard</string>
+			<key>label</key>
+			<string>Keyboard</string>
+			<key>validTitles</key>
+			<array><string>Built in</string><string>iOS</string></array>
+			<key>validValues</key>
+			<array><string>Built in</string><string>iOS</string></array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Close an app before you change its files. Deleted files do not come back. Nothing opens while the iPhone is locked. By 0xdevil.</string>
+		</dict>
+	</array>
+</dict>
+</plist>

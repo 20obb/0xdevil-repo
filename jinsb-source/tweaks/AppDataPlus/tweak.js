@@ -174,13 +174,13 @@ const relaunch = options => cls("FBSSystemService").sharedService().call("sendAc
 const POWER = [
   ["SpringBoard", "apps.iphone", "systemBlueColor", "Restart SpringBoard?", "The Home Screen starts again.", () => relaunch(4)],
   ["Respring", "arrow.clockwise", "systemGreenColor", "Respring?", "SpringBoard and the display server start again. Open apps close.", () => relaunch(5)],
-  ["Reboot", "power", "systemRedColor", "Reboot the iPhone?", "You need your passcode afterwards.", () => cls("FBSystemService").sharedInstance().shutdownAndReboot_(true)]];
+  ["Reboot", "power", "systemRedColor", "Reboot the iPhone?", device.jailbreak ? "The jailbreak is gone until you run it again. A tethered one needs its computer, or the iPhone does not start." : "You need your passcode afterwards.", () => cls("FBSystemService").sharedInstance().shutdownAndReboot_(true)]];
 function power(scroll, y, w) {                     // round buttons with their names
   const wide = (w - 24) / POWER.length, C = cls("UIButtonConfiguration"), tags = [];
   POWER.forEach(([name, image, tint, title, message, run], i) => {
     const c = C.respondsToSelector_("glassButtonConfiguration") ? C.glassButtonConfiguration() : C.grayButtonConfiguration(); c.setImage_(symbol(image)); c.setBaseForegroundColor_(color(tint)); c.setCornerStyle_(4);
     const b = cls("UIButton").call("buttonWithConfiguration:primaryAction:", c, null), l = cls("UILabel").alloc().initWithFrame_([12 + i * wide, y + 56, wide, 16]); b.setFrame_([12 + i * wide + (wide - 52) / 2, y, 52, 52]); b.setAccessibilityLabel_(title.replace("?", ""));
-    tags.push(tapped(() => ask(title, message + " The tweaks are gone until you tap Inject again." + (editing() ? " Text you have not saved is lost." : ""), [CANCEL, [name, () => { write(null); log("power: " + name); run(); }, 2]]))); b.setTag_(count); b.call("addTarget:action:forControlEvents:", app, ACTION, 64); scroll.addSubview_(b);
+    tags.push(tapped(() => ask(title, message + (device.jailbreak ? "" : " The tweaks are gone until you tap Inject again.") + (editing() ? " Text you have not saved is lost." : ""), [CANCEL, [name, () => { write(null); log("power: " + name); run(); }, 2]]))); b.setTag_(count); b.call("addTarget:action:forControlEvents:", app, ACTION, 64); scroll.addSubview_(b);
     l.setText_(name); l.setTextAlignment_(1); l.setFont_(cls("UIFont").systemFontOfSize_(11)); l.setTextColor_(color("secondaryLabelColor")); scroll.addSubview_(l);
   }); return tags;
 }
