@@ -140,7 +140,11 @@ static void settingsChanged(CFNotificationCenterRef c, void *o, CFNotificationNa
 static NSTimer *timer(double seconds, BOOL repeats, JSValue *fn) {
     NSTimer *t = [NSTimer timerWithTimeInterval:MAX(seconds, 0.02) repeats:repeats block:^(NSTimer *x) { [fn callWithArguments:@[]]; }]; t.tolerance = repeats ? seconds / 10 : 0; [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes]; return t;
 }
+static void setStarting(BOOL on) { CFPreferencesSetAppValue(CFSTR("starting"), on ? kCFBooleanTrue : NULL, CFSTR(ID)); CFPreferencesAppSynchronize(CFSTR(ID)); }
 static void start(void) {
+    // SpringBoard ended while this was starting the last time: once without it, so that it cannot go round and round
+    if (setting(@"starting")) { setStarting(NO); NSLog(@"[AppDataPlus] SpringBoard ended within 5 s of its start: off until the next respring"); return; }
+    setStarting(YES); dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ setStarting(NO); });
     NSString *path = ROOT_PATH_NS(@"/Library/Application Support/AppDataPlus/tweak.js"), *source = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil]; if (!source) { NSLog(@"[AppDataPlus] no %@", path); return; }
     gContext = [JSContext new]; gHooks = [NSMutableDictionary dictionary]; gOnPrefs = [NSMutableArray array];
     gContext.exceptionHandler = ^(JSContext *c, JSValue *e) { NSLog(@"[AppDataPlus] %@ (line %@)", e, e[@"line"]); c.exception = nil; };

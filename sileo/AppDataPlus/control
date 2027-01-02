@@ -7,5 +7,5 @@ Description: Files of an app from its icon on the Home Screen.
 Maintainer: 0xdevil
 Author: 0xdevil
 Section: Tweaks
-Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader
+Depends: firmware (>= 27.0), mobilesubstrate, preferenceloader
 Homepage: https://github.com/20obb/0xdevil-repo
