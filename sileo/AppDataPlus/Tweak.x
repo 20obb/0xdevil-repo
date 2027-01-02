@@ -93,43 +93,49 @@ static JSValue *sendMessage(JSValue *target, NSString *name, JSValue *args) {
 }
 
 // ---------------- hooks ---------------- the seven the script asks for. One it does not know: hook() says false
-static JSValue *run(NSString *key, id self, NSArray *args, JSValue *(^orig)(void)) {       // nil: the original has run and its result stands
-    JSValue *fn = gHooks[key]; if (!fn || !NSThread.isMainThread) { orig(); return nil; }
-    __block BOOL called = NO; JSValue *(^once)(void) = ^JSValue *{ called = YES; return orig(); };
-    JSValue *result = [fn callWithArguments:[@[toJS(self), [JSValue valueWithObject:once inContext:gContext]] arrayByAddingObjectsFromArray:args]];
+// Nothing may touch JavaScript before start() or off the main thread: self, args and what orig gives stay plain objects until the script is known to run.
+static id plain(id o) { return o ?: NSNull.null; }
+static JSValue *run(NSString *key, id self, NSArray *args, id (^orig)(void)) {       // nil: the original has run and its result stands
+    JSValue *fn = NSThread.isMainThread ? gHooks[key] : nil; if (!fn) { orig(); return nil; }
+    __block BOOL called = NO; JSValue *(^once)(void) = ^JSValue *{ called = YES; return toJS(orig()); };
+    NSMutableArray *given = [NSMutableArray arrayWithObjects:plain(toJS(self)), plain([JSValue valueWithObject:once inContext:gContext]), nil]; for (id o in args) [given addObject:plain(toJS(o))];
+    JSValue *result = [fn callWithArguments:given];
     if (result && !result.isUndefined) return result;
     if (!called) orig(); return nil;       // (the script failed: iOS goes on as if it were not there)
 }
-#define VOID_ORIG(...) ^JSValue *{ __VA_ARGS__; return [JSValue valueWithUndefinedInContext:gContext]; }
-#define BOOL_ORIG(...) ^JSValue *{ was = __VA_ARGS__; return [JSValue valueWithBool:was inContext:gContext]; }
 
-%group hooks
+%group always
 %hook UIAlertController
-- (void)_invokeHandlersForAction:(id)action { run(@"UIAlertController _invokeHandlersForAction:", self, @[toJS(action)], VOID_ORIG(%orig)); }
+- (void)_invokeHandlersForAction:(id)action { run(@"UIAlertController _invokeHandlersForAction:", self, @[plain(action)], ^id{ %orig; return nil; }); }
 %end
 %hook UIApplication
-- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender forEvent:(UIEvent *)event {
-    __block BOOL was = NO; JSValue *r = run(@"UIApplication sendAction:to:from:forEvent:", self, @[toJS(action ? NSStringFromSelector(action) : nil), toJS(target), toJS(sender), toJS(event)], BOOL_ORIG(%orig)); return r ? r.toBool : was;
-}
-%end
-%hook SBKeyboardFocusCoordinator
-- (BOOL)shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:(id)window { __block BOOL was = NO; JSValue *r = run(@"SBKeyboardFocusCoordinator shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:", self, @[toJS(window)], BOOL_ORIG(%orig)); return r ? r.toBool : was; }
+- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender forEvent:(UIEvent *)event { __block BOOL was = NO; JSValue *r = run(@"UIApplication sendAction:to:from:forEvent:", self, @[plain(action ? NSStringFromSelector(action) : nil), plain(target), plain(sender), plain(event)], ^id{ was = %orig; return @(was); }); return r ? r.toBool : was; }
 %end
 %hook SpringBoard
-- (BOOL)_systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:(id)window { __block BOOL was = NO; JSValue *r = run(@"SpringBoard _systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:", self, @[toJS(window)], BOOL_ORIG(%orig)); return r ? r.toBool : was; }
-- (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event { run(@"SpringBoard motionEnded:withEvent:", self, @[@(motion), toJS(event)], VOID_ORIG(%orig)); }
+- (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event { run(@"SpringBoard motionEnded:withEvent:", self, @[@(motion), plain(event)], ^id{ %orig; return nil; }); }
 %end
+%end
+%group focus
+%hook SBKeyboardFocusCoordinator
+- (BOOL)shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:(id)window { __block BOOL was = NO; JSValue *r = run(@"SBKeyboardFocusCoordinator shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:", self, @[plain(window)], ^id{ was = %orig; return @(was); }); return r ? r.toBool : was; }
+%end
+%end
+%group shell
+%hook SpringBoard
+- (BOOL)_systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:(id)window { __block BOOL was = NO; JSValue *r = run(@"SpringBoard _systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:", self, @[plain(window)], ^id{ was = %orig; return @(was); }); return r ? r.toBool : was; }
+%end
+%end
+%group icons
 %hook SBHomeScreenController
 - (id)iconManager:(id)manager applicationShortcutItemsForIconView:(id)view {
-    __block id was = nil; JSValue *r = run(@"SBHomeScreenController iconManager:applicationShortcutItemsForIconView:", self, @[toJS(manager), toJS(view)], ^JSValue *{ was = %orig; return toJS(was); }); return r ? fromJS(r) : was;
+    __block id was = nil; JSValue *r = run(@"SBHomeScreenController iconManager:applicationShortcutItemsForIconView:", self, @[plain(manager), plain(view)], ^id{ was = %orig; return was; }); return r ? fromJS(r) : was;
 }
-- (BOOL)iconManager:(id)manager shouldActivateApplicationShortcutItem:(id)item atIndex:(NSUInteger)index forIconView:(id)view {
-    __block BOOL was = NO; JSValue *r = run(@"SBHomeScreenController iconManager:shouldActivateApplicationShortcutItem:atIndex:forIconView:", self, @[toJS(manager), toJS(item), @(index), toJS(view)], BOOL_ORIG(%orig)); return r ? r.toBool : was;
-}
+- (BOOL)iconManager:(id)manager shouldActivateApplicationShortcutItem:(id)item atIndex:(NSUInteger)index forIconView:(id)view { __block BOOL was = NO; JSValue *r = run(@"SBHomeScreenController iconManager:shouldActivateApplicationShortcutItem:atIndex:forIconView:", self, @[plain(manager), plain(item), @(index), plain(view)], ^id{ was = %orig; return @(was); }); return r ? r.toBool : was; }
 %end
 %end
 
 // ---------------- start ----------------
+static BOOL has(NSString *cls, NSString *sel) { return [NSClassFromString(cls) instancesRespondToSelector:NSSelectorFromString(sel)]; }
 static id setting(NSString *key) {
     static NSDictionary *standard; if (!standard) standard = @{ @"files": @YES, @"mode": @"Rootless", @"shake": @"Light", @"keyboard": @"iOS" };
     return CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR(ID))) ?: standard[key];
@@ -151,7 +157,7 @@ static void start(void) {
     NSSet *known = [NSSet setWithArray:@[@"UIAlertController _invokeHandlersForAction:", @"UIApplication sendAction:to:from:forEvent:", @"SBKeyboardFocusCoordinator shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:", @"SpringBoard _systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:", @"SpringBoard motionEnded:withEvent:", @"SBHomeScreenController iconManager:applicationShortcutItemsForIconView:", @"SBHomeScreenController iconManager:shouldActivateApplicationShortcutItem:atIndex:forIconView:"]];
     gContext[@"__send"] = ^JSValue *(JSValue *target, NSString *name, JSValue *args) { return sendMessage(target, name, args); };
     gContext[@"cls"] = ^JSValue *(NSString *name) { return toJS(NSClassFromString(name)); };
-    gContext[@"hook"] = ^BOOL(NSString *cls, NSString *sel, JSValue *fn) { NSString *key = [NSString stringWithFormat:@"%@ %@", cls, sel]; if (![known containsObject:key] || ![NSClassFromString(cls) instancesRespondToSelector:NSSelectorFromString(sel)]) { NSLog(@"[AppDataPlus] hook: no %@", key); return NO; } gHooks[key] = fn; return YES; };
+    gContext[@"hook"] = ^BOOL(NSString *cls, NSString *sel, JSValue *fn) { NSString *key = [NSString stringWithFormat:@"%@ %@", cls, sel]; if (![known containsObject:key] || !has(cls, sel)) { NSLog(@"[AppDataPlus] hook: no %@", key); return NO; } gHooks[key] = fn; return YES; };
     gContext[@"after"] = ^(double s, JSValue *fn) { timer(s, NO, fn); };
     gContext[@"every"] = ^JSValue *(double s, JSValue *fn) { NSTimer *t = timer(s, YES, fn); return [JSValue valueWithObject:^{ [t invalidate]; } inContext:gContext]; };
     gContext[@"pref"] = ^JSValue *(NSString *key) { return toJS(setting(key)); };
@@ -165,7 +171,10 @@ static void start(void) {
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, settingsChanged, CFSTR(ID "/changed"), NULL, CFNotificationSuspensionBehaviorCoalesce);
 }
 %ctor {
-    %init(hooks);
+    %init(always);      // (what this iOS does not have is left alone)
+    if (has(@"SBKeyboardFocusCoordinator", @"shouldAllowInteractionTrackingKeyboardFocusUpdateForWindow:")) %init(focus);
+    if (has(@"SpringBoard", @"_systemShellAllowsInteractionTrackingKeyboardFocusUpdateForWindow:")) %init(shell);
+    if (has(@"SBHomeScreenController", @"iconManager:applicationShortcutItemsForIconView:") && has(@"SBHomeScreenController", @"iconManager:shouldActivateApplicationShortcutItem:atIndex:forIconView:")) %init(icons);
     // the script wants a running SpringBoard with its scene
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ start(); }); }];
 }
