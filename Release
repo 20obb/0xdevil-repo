@@ -1,0 +1,11 @@
+Origin: 0xdevil repo
+Label: 0xdevil repo
+Suite: stable
+Version: 1.0
+Codename: ios
+Architectures: iphoneos-arm64
+Components: main
+Description: Tweaks by 0xdevil
+SHA256:
+ b421e65f1d65402ba50088b640b06f7fc015397de49348548168940fdeea4aab 697 Packages
+ c729be1e42b1c99bdcadb0a14a62de210bad928624e4c962d508ef98c9bd653c 489 Packages.gz
