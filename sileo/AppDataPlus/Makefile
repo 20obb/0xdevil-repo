@@ -10,10 +10,14 @@ AppDataPlus_CFLAGS = -fobjc-arc
 AppDataPlus_FRAMEWORKS = UIKit JavaScriptCore CoreMotion
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-SUBPROJECTS += Prefs
+SUBPROJECTS += Prefs Root
 include $(THEOS_MAKE_PATH)/aggregate.mk
 
 # the script is the one of the JinSB version: one source for both
 internal-stage::
 	$(ECHO_NOTHING)mkdir -p "$(THEOS_STAGING_DIR)/Library/Application Support/AppDataPlus"$(ECHO_END)
 	$(ECHO_NOTHING)cp ../../jinsb-source/tweaks/AppDataPlus/tweak.js "$(THEOS_STAGING_DIR)/Library/Application Support/AppDataPlus/"$(ECHO_END)
+
+# only so the helper runs as root
+after-stage::
+	$(ECHO_NOTHING)chmod 4755 "$(THEOS_STAGING_DIR)/usr/libexec/appdataplus-root"$(ECHO_END)

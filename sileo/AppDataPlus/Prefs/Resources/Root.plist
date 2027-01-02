@@ -18,7 +18,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Rootless: files of apps can be changed, the system is only read. Rootful: also what iOS lets SpringBoard change; a wrong change to the system can need a restore. Neither is root.</string>
+			<string>Rootless: files of apps can be changed, the system is only read. Rootful: root reads and changes everything but the sealed system volume; a wrong change can need a restore.</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>

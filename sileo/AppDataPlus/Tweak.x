@@ -4,6 +4,9 @@
 #import <JavaScriptCore/JavaScriptCore.h>
 #import <objc/runtime.h>
 #import <rootless.h>
+#import <spawn.h>
+#import <poll.h>
+#import <crt_externs.h>
 
 #define ID "com.0xdevil.appdataplus"
 static JSContext *gContext; static NSMutableDictionary<NSString *, JSValue *> *gHooks; static NSMutableArray<JSValue *> *gOnPrefs;
@@ -92,6 +95,62 @@ static JSValue *sendMessage(JSValue *target, NSString *name, JSValue *args) {
     return result;
 }
 
+// ---------------- files ---------------- what SpringBoard may not do itself, appdataplus-root does, in Rootful mode only
+static id setting(NSString *key);
+static BOOL rootful(void) { return [setting(@"mode") isEqual:@"Rootful"]; }
+static NSString *gWhy;       // why the last one failed
+static NSData *asRoot(NSArray<NSString *> *args, NSData *input) {        // nil: it did not work
+    if (!rootful()) return nil;
+    int in[2], out[2], err[2]; gWhy = @"The root helper does not start."; if (pipe(in)) return nil; if (pipe(out)) { close(in[0]); close(in[1]); return nil; } if (pipe(err)) { close(in[0]); close(in[1]); close(out[0]); close(out[1]); return nil; }
+    posix_spawn_file_actions_t to; posix_spawn_file_actions_init(&to); posix_spawn_file_actions_adddup2(&to, in[0], 0); posix_spawn_file_actions_adddup2(&to, out[1], 1); posix_spawn_file_actions_adddup2(&to, err[1], 2);
+    posix_spawnattr_t how; posix_spawnattr_init(&how); posix_spawnattr_setflags(&how, POSIX_SPAWN_CLOEXEC_DEFAULT);
+    const char *path = ROOT_PATH("/usr/libexec/appdataplus-root"); char *argv[6] = { (char *)path }; for (NSUInteger i = 0; i < args.count && i < 4; i++) argv[i + 1] = (char *)args[i].fileSystemRepresentation;
+    pid_t pid = 0; int failed = posix_spawn(&pid, path, &to, &how, argv, *_NSGetEnviron()); posix_spawn_file_actions_destroy(&to); posix_spawnattr_destroy(&how); close(in[0]); close(out[1]); close(err[1]);
+    NSMutableData *answer = [NSMutableData data], *word = [NSMutableData data];
+    if (!failed) {
+        for (int i = 0; i < 2; i++) fcntl(i ? err[0] : out[0], F_SETFL, O_NONBLOCK);
+        fcntl(in[1], F_SETFL, O_NONBLOCK); fcntl(in[1], F_SETNOSIGPIPE, 1); NSUInteger given = 0; if (!input.length) { close(in[1]); in[1] = -1; }
+        struct pollfd p[3] = { { out[0], POLLIN, 0 }, { err[0], POLLIN, 0 }, { in[1], POLLOUT, 0 } }; NSDate *end = [NSDate dateWithTimeIntervalSinceNow:8]; char b[1 << 15];
+        while (p[0].fd >= 0 || p[1].fd >= 0) {        // (SpringBoard waits here: not longer than iOS would let it)
+            if (end.timeIntervalSinceNow < 0) { kill(pid, SIGKILL); gWhy = @"The root helper did not answer in time."; [word setLength:0]; break; }
+            if (poll(p, 3, 500) <= 0) continue;
+            for (int i = 0; i < 2; i++) if (p[i].fd >= 0 && p[i].revents) { ssize_t n = read(p[i].fd, b, sizeof b); if (n > 0) [i ? word : answer appendBytes:b length:n]; else if (!n || (errno != EAGAIN && errno != EINTR)) p[i].fd = -1; }
+            if (p[2].fd >= 0 && p[2].revents) { ssize_t n = write(p[2].fd, (const char *)input.bytes + given, MIN(input.length - given, sizeof b)); if (n > 0) given += n; if ((n < 0 && errno != EAGAIN && errno != EINTR) || given == input.length) { close(in[1]); in[1] = p[2].fd = -1; } }
+        }
+        waitpid(pid, NULL, p[0].fd < 0 && p[1].fd < 0 ? 0 : WNOHANG);
+    }
+    if (in[1] >= 0) close(in[1]); close(out[0]); close(err[0]);
+    NSString *said = [[NSString alloc] initWithData:word encoding:NSUTF8StringEncoding]; if ([said isEqual:@"OK"]) { gWhy = nil; return answer; } if (said.length) gWhy = said; return nil;
+}
+static NSDictionary *attributes(NSString *line, NSString **name) {       // "f 12 1700000000 name"
+    NSScanner *s = [NSScanner scannerWithString:line]; s.charactersToBeSkipped = nil; if (line.length < 2) return nil; unichar type = [line characterAtIndex:0]; s.scanLocation = 2; long long size = 0, time = 0;
+    if (![s scanLongLong:&size] || ![s scanString:@" " intoString:NULL] || ![s scanLongLong:&time] || ![s scanString:@" " intoString:NULL]) return nil; if (name) *name = [line substringFromIndex:s.scanLocation];
+    return @{ NSFileType: type == 'd' ? NSFileTypeDirectory : type == 'l' ? NSFileTypeSymbolicLink : type == 'f' ? NSFileTypeRegular : NSFileTypeUnknown, NSFileSize: @(size), NSFileModificationDate: [NSDate dateWithTimeIntervalSince1970:time] };
+}
+static NSArray<NSString *> *lines(NSData *d) { NSMutableArray *a = [NSMutableArray array]; const char *p = d.bytes, *end = p + d.length; for (const char *z; p < end && (z = memchr(p, 0, end - p)); p = z + 1) { NSString *s = [[NSString alloc] initWithBytes:p length:z - p encoding:NSUTF8StringEncoding]; if (s) [a addObject:s]; } return a; }
+
+@interface ADPFiles : NSFileManager       // SpringBoard first, so that what it makes stays its own
+@end
+@implementation ADPFiles { NSDictionary<NSString *, NSDictionary *> *_seen; }      // of the folder listed last, or every line of it would need the helper
+- (NSArray *)contentsOfDirectoryAtPath:(NSString *)path error:(NSError **)e {
+    _seen = nil; NSArray *names = [super contentsOfDirectoryAtPath:path error:NULL]; if (names) return names; NSData *d = asRoot(@[@"ls", path], nil); if (!d) return nil;
+    NSMutableArray *all = [NSMutableArray array]; NSMutableDictionary *seen = [NSMutableDictionary dictionary]; for (NSString *l in lines(d)) { NSString *name = nil; NSDictionary *a = attributes(l, &name); if (a) { [all addObject:name]; seen[[path stringByAppendingPathComponent:name]] = a; } } _seen = seen; return all;
+}
+- (NSDictionary *)attributesOfItemAtPath:(NSString *)path error:(NSError **)e {
+    NSError *why = nil; NSDictionary *a = [super attributesOfItemAtPath:path error:&why]; if (a || why.code == NSFileReadNoSuchFileError) return a;
+    if (_seen[path]) return _seen[path]; NSString *l = lines(asRoot(@[@"stat", path], nil)).firstObject; return l ? attributes(l, NULL) : nil;
+}
+- (BOOL)isWritableFileAtPath:(NSString *)path { if ([super isWritableFileAtPath:path]) return YES; NSString *why = gWhy; BOOL can = asRoot(@[@"writable", path], nil) != nil; gWhy = why; return can; }
+- (NSData *)contentsAtPath:(NSString *)path { return [super contentsAtPath:path] ?: asRoot(@[@"cat", path], nil); }
+- (BOOL)removeItemAtPath:(NSString *)path error:(NSError **)e { _seen = nil; return [super removeItemAtPath:path error:NULL] || asRoot(@[@"rm", path], nil); }
+- (BOOL)moveItemAtPath:(NSString *)from toPath:(NSString *)to error:(NSError **)e { _seen = nil; return [super moveItemAtPath:from toPath:to error:NULL] || asRoot(@[@"mv", from, to], nil); }
+- (BOOL)copyItemAtPath:(NSString *)from toPath:(NSString *)to error:(NSError **)e { _seen = nil; return [super copyItemAtPath:from toPath:to error:NULL] || asRoot(@[@"cp", from, to], nil); }
+- (BOOL)createDirectoryAtPath:(NSString *)path withIntermediateDirectories:(BOOL)between attributes:(NSDictionary *)a error:(NSError **)e { _seen = nil; return [super createDirectoryAtPath:path withIntermediateDirectories:between attributes:a error:NULL] || (!between && asRoot(@[@"mkdir", path], nil)); }
+- (BOOL)createFileAtPath:(NSString *)path contents:(NSData *)d attributes:(NSDictionary *)a { _seen = nil; return [super createFileAtPath:path contents:d attributes:a] || [self writeData:d ?: NSData.data toPath:path]; }
+- (BOOL)writeData:(NSData *)d toPath:(NSString *)path { _seen = nil; return asRoot(@[@"put", path, [NSString stringWithFormat:@"%lu", (unsigned long)d.length]], d) != nil; }
+- (NSString *)why { return rootful() ? gWhy : nil; }
+@end
+
 // ---------------- hooks ---------------- the seven the script asks for. One it does not know: hook() says false
 // Nothing may touch JavaScript before start() or off the main thread: self, args and what orig gives stay plain objects until the script is known to run.
 static id plain(id o) { return o ?: NSNull.null; }
@@ -161,6 +220,7 @@ static void start(void) {
     gContext[@"after"] = ^(double s, JSValue *fn) { timer(s, NO, fn); };
     gContext[@"every"] = ^JSValue *(double s, JSValue *fn) { NSTimer *t = timer(s, YES, fn); return [JSValue valueWithObject:^{ [t invalidate]; } inContext:gContext]; };
     gContext[@"pref"] = ^JSValue *(NSString *key) { return toJS(setting(key)); };
+    gContext[@"setPref"] = ^(NSString *key, JSValue *v) { CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)fromJS(v), CFSTR(ID)); CFPreferencesAppSynchronize(CFSTR(ID)); };
     gContext[@"onPrefs"] = ^(JSValue *fn) { [gOnPrefs addObject:fn]; };
     gContext[@"onSwitch"] = ^{}; gContext[@"whenGone"] = ^{};          // (a tweak of a jailbreak ends with SpringBoard)
     gContext[@"log"] = ^{ NSLog(@"[AppDataPlus] %@", [[JSContext currentArguments] componentsJoinedByString:@" "]); };

@@ -2,7 +2,7 @@
 // The idea is from AppData by Fouad Raheb; the two methods of the icon's menu are the ones the AppData for JinSB by johndie uses.
 // Everything on the screen is UIKit's own: alerts, a sheet with a navigation bar, buttons, a text view.
 const NAME = "App Data Plus", TYPE = "com.0xdevil.appdataplus", LEVEL = 1101, MOST = 200000, ROWS = 100, TABS = 5;
-const app = cls("UIApplication").sharedApplication(), files = cls("NSFileManager").defaultManager(), color = name => cls("UIColor").call(name);
+const app = cls("UIApplication").sharedApplication(), files = device.jailbreak ? cls("ADPFiles").alloc().init() : cls("NSFileManager").defaultManager(), color = name => cls("UIColor").call(name);
 let isOn = true;
 
 // ================================================= text and property lists =================================================
@@ -47,12 +47,15 @@ const pathOf = url => url ? String(url.path()) : "", real = path => pathOf(cls("
 const size = n => String(cls("NSByteCountFormatter").call("stringFromByteCount:countStyle:", Number(n) || 0, 0));
 const dataOf = bytes => cls("NSData").alloc().call("initWithBase64EncodedString:options:", toBase64(bytes), 0);
 // Rootless: changes only inside the containers of apps, the system is for reading. Rootful: wherever iOS lets SpringBoard.
-// (Neither gives root.) Asked for the folder in which something changes, with all links followed
+// (Root only with a jailbreak, where ADPFiles in sileo/ has a helper for it.) Asked for the folder in which something changes, with all links followed
 const OWN = /^\/var\/mobile\/Containers\/(Data|Shared)\/[^\/]+\/[^\/]+(\/|$)/, readOnly = folder => pref("mode") !== "Rootful" && !OWN.test(real(folder).replace(/^\/private\//, "/"));
 function mayChange(...folders) { if (folders.some(readOnly)) throw new Error("Rootless mode only reads here. To change it, choose Rootful under Mode in the settings of App Data Plus."); }
+// What iOS or the jailbreak does not start without: never deleted, moved or renamed
+const VITAL = /^\/([^\/]+(\/[^\/]+)?)?$|^\/var\/mobile\/(Library|Containers|Media|Documents)$|^\/var\/mobile\/Containers\/[^\/]+$|^\/var\/containers\/[^\/]+$/;
+function mayGo(...paths) { mayChange(...paths.map(above)); for (const p of paths) if (isFolder(about(p)) ? VITAL.test(join(real(above(p)), lastOf(p)).replace(/^\/private\//, "/")) : /^\/(private\/)?[^\/]+(\/jb)?$/.test(p)) throw new Error("iOS or the jailbreak needs this, so it stays: " + p); }
 // The system volume (/, /System, /Applications ...) is sealed: not even root writes there
 const sealed = folder => !files.isWritableFileAtPath_(folder);
-function allowed(done, what) { if (!done) throw new Error("iOS did not allow it: " + what + (sealed(above(what)) ? "\n\nIts folder is locked by iOS itself, in Rootful too. Try under /var/mobile, or in the Data of an app." : "")); }
+function allowed(done, what) { const why = device.jailbreak && files.why(); if (!done) throw new Error("iOS did not allow it: " + what + (why ? "\n\n" + why : "") + (sealed(above(what)) ? "\n\nIts folder is locked by iOS itself, in Rootful too. Try under /var/mobile, or in the Data of an app." : "")); }
 function free(folder, name) {                     // a name that is not taken: "a.txt", "a 2.txt", "a 3.txt"
   const dot = name.lastIndexOf("."), [stem, end] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""]; let path = join(folder, name); for (let i = 2; about(path); i++) path = join(folder, `${stem} ${i}${end}`); return path;
 }
@@ -145,7 +148,7 @@ const back = (t = tab()) => { if (!tabs.includes(t)) return; t.nav.popViewContro
 // ---- icons ---- an app has its own; all else a symbol on a tile of the same shape, by what it is
 const LOOKS = { folder: ["folder.fill", "systemBlueColor"], shared: ["person.2.fill", "systemTealColor"], app: ["app.fill", "systemIndigoColor"], link: ["link", "systemGrayColor"], more: ["ellipsis", "systemGrayColor"], keyboard: ["keyboard", "systemGrayColor"], file: ["doc.fill", "systemGrayColor"],
   image: ["photo.fill", "systemPurpleColor"], video: ["film.fill", "systemPinkColor"], audio: ["music.note", "systemRedColor"], list: ["list.bullet.rectangle.fill", "systemOrangeColor"], code: ["chevron.left.forwardslash.chevron.right", "systemGreenColor"], text: ["doc.text.fill", "systemCyanColor"], data: ["cylinder.split.1x2.fill", "systemBrownColor"],
-  archive: ["doc.zipper", "systemYellowColor"], pdf: ["doc.richtext.fill", "systemRedColor"], font: ["textformat", "systemIndigoColor"], key: ["key.fill", "systemYellowColor"], program: ["gearshape.fill", "systemGray2Color"] };
+  archive: ["doc.zipper", "systemYellowColor"], pdf: ["doc.richtext.fill", "systemRedColor"], font: ["textformat", "systemIndigoColor"], key: ["key.fill", "systemYellowColor"], program: ["gearshape.fill", "systemGray2Color"], lock: ["lock.fill", "systemGray2Color"], unlock: ["lock.open.fill", "systemRedColor"] };
 const TYPES = { image: "png jpg jpeg heic gif webp ico svg ktx", video: "mp4 mov m4v avi mkv", audio: "mp3 m4a aac wav caf ogg opus", list: "plist strings", code: "json xml html htm js css swift h m c py sh lua yml yaml", text: "txt log md rtf csv", data: "sqlite sqlite3 db sqlitedb db-wal db-shm sqlite-wal sqlite-shm realm", archive: "zip gz tar ipa deb rar 7z bz2 xz", pdf: "pdf", font: "ttf otf ttc", key: "cer pem p12 key mobileprovision", program: "dylib framework bundle appex" };
 const KIND = new Map(Object.entries(TYPES).flatMap(([kind, ends]) => ends.split(" ").map(end => [end, kind]))), kindOf = (name, other) => KIND.get(name.split(".").slice(1).pop()?.toLowerCase()) || other, pictures = new Map();
 function tile(icon) {                              // icon: a name of LOOKS, or { app: bundle id }
@@ -222,7 +225,10 @@ for (const [c, sel] of [["SBKeyboardFocusCoordinator", "shouldAllowInteractionTr
 // ================================================= the pages =================================================
 const clean = path => { const p = path.trim().replace(/\/+/g, "/").replace(/(.)\/$/, "$1"); if (!p.startsWith("/")) throw new Error("A path begins with /"); return p; };
 const PLACES = ["/var/mobile", "/var/mobile/Documents", "/var/mobile/Library", "/var/mobile/Library/Preferences", "/var/mobile/Media", "/var", "/Library", "/Applications", "/System/Library", "/"];
-function folders() { page("Folders", { fill: me => rows(me, [["keyboard", "Type a Path…", "Any other folder", () => ask("Open Folder", null, [CANCEL, ["Open", text => { const path = clean(text); if (!names(path)) throw new Error("No such folder, or iOS does not allow it: " + path); folder(path); }]], "/var/mobile")], ...PLACES.filter(p => names(p)).map(p => ["folder", lastOf(p), p + (sealed(p) ? " · locked by iOS" : ""), () => folder(p)])]) }); }
+// With a jailbreak also here: not every Settings app shows the page of a tweak
+const access = done => { const on = pref("mode") === "Rootful", set = mode => { setPref("mode", mode); done(); };
+  return [on ? "unlock" : "lock", "Root access: " + (on ? "on" : "off"), on ? "Everything can be changed but the sealed system" : "Only files of apps can be changed", () => on ? set("Rootless") : ask("Turn root access on?", "You can then read and change the files of the system under /var. A wrong change can keep the iPhone from starting until it is restored.", [CANCEL, ["Turn On", () => set("Rootful"), 2]])]; };
+function folders() { page("Folders", { fill: me => rows(me, [["keyboard", "Type a Path…", "Any other folder", () => ask("Open Folder", null, [CANCEL, ["Open", text => { const path = clean(text); if (!names(path)) throw new Error("No such folder, or iOS does not allow it: " + path); folder(path); }]], "/var/mobile")], ...(device.jailbreak ? [access(() => again())] : []), ...PLACES.filter(p => names(p)).map(p => ["folder", lastOf(p), p + (sealed(p) ? " · locked by iOS" : ""), () => folder(p)])]) }); }
 function choose(fresh) {                           // an app, or a folder
   page("Files", { fill: me => {
     const list = cls("LSApplicationWorkspace").defaultWorkspace().allInstalledApplications().map(p => ({ id: String(p.applicationIdentifier()), name: String(p.localizedName() || p.applicationIdentifier()), user: p.applicationType() === "User" }));
@@ -233,7 +239,7 @@ function choose(fresh) {                           // an app, or a folder
 function places(id, fresh) {                       // the folders of one app
   const p = cls("LSApplicationProxy").applicationProxyForIdentifier_(id); if (!p) throw new Error("This app is not there any more.");
   page(String(p.localizedName() || id), { fill: me => {
-    const list = [["Data", "folder", pathOf(p.dataContainerURL())], ["App (read only)", { app: id }, pathOf(p.bundleURL())]], groups = read(() => p.groupContainerURLs()) || {}; for (const key of Object.keys(groups)) list.push([key, "shared", pathOf(groups[key])]);
+    const list = [["Data", "folder", pathOf(p.dataContainerURL())], [device.jailbreak && pref("mode") === "Rootful" ? "App" : "App (read only)", { app: id }, pathOf(p.bundleURL())]], groups = read(() => p.groupContainerURLs()) || {}; for (const key of Object.keys(groups)) list.push([key, "shared", pathOf(groups[key])]);
     rows(me, list.filter(l => l[2]).map(([title, image, path]) => [image, title, path, () => folder(path, title)]), running(id) ? "The app is running. Close it in the app switcher before you change its files, or it can write over them." : null);
   } }, fresh);
 }
@@ -257,21 +263,23 @@ function folderMenu(path, inside, me) {
     ...(inside ? [rename(path, () => back(here)), ...transfers([path], () => back(here), () => {})] : []), CANCEL]);
 }
 function fileMenu(path, toFolder) { ask(lastOf(path), path, [["Open", () => toFolder ? folder(path) : open(path)], rename(path, again), ...transfers([path], again), CANCEL]); }
-const rename = (path, done) => ["Rename", () => mayChange(above(path)) || askName("Rename", lastOf(path), name => { const to = join(above(path), name); if (about(to) && name.toLowerCase() !== lastOf(path).toLowerCase()) throw new Error("There is already something with this name."); allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); done(); })];
+const rename = (path, done) => ["Rename", () => mayGo(path) || askName("Rename", lastOf(path), name => { const to = join(above(path), name); if (about(to) && name.toLowerCase() !== lastOf(path).toLowerCase()) throw new Error("There is already something with this name."); allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); done(); })];
 const transfers = (paths, deleted, kept = deleted) => [
-  ["Copy", () => { clip = { paths }; kept(); }], ["Cut", () => { mayChange(...paths.map(above)); clip = { paths, move: true }; kept(); }],
-  ["Delete", () => mayChange(...paths.map(above)) || ask("Delete " + called(paths) + "?", paths.slice(0, 8).join("\n") + (paths.length > 8 ? "\n…" : "") + "\n\nThis cannot be undone.", [CANCEL, ["Delete", () => work((function* () { for (const path of paths) yield* remove(path); })(), deleted), 2]]), 2]];
+  ["Copy", () => { clip = { paths }; kept(); }], ["Cut", () => { mayGo(...paths); clip = { paths, move: true }; kept(); }],
+  ["Delete", () => mayGo(...paths) || ask("Delete " + called(paths) + "?", paths.slice(0, 8).join("\n") + (paths.length > 8 ? "\n…" : "") + "\n\nThis cannot be undone.", [CANCEL, ["Delete", () => work((function* () { for (const path of paths) yield* remove(path); })(), deleted), 2]]), 2]];
 function paste(into) {
   const { paths, move } = clip, target = real(into); mayChange(into, ...(move ? paths.map(above) : [])); for (const path of paths) { if (!about(path)) throw new Error("It is not there any more: " + path); if (isFolder(about(path)) && (target + "/").startsWith(real(path) + "/")) throw new Error("A folder cannot go into itself."); }
   if (move) clip = null; work((function* () {
-    for (const path of paths) { if (move && real(above(path)) === target) continue; const to = free(into, lastOf(path)); if (move) { allowed(files.call("moveItemAtPath:toPath:error:", path, to, null), path); yield; } else yield* copy(path, to); }
+    for (const path of paths) { if (move && real(above(path)) === target) continue; const to = free(into, lastOf(path)); if (move && files.call("moveItemAtPath:toPath:error:", path, to, null)) yield; else if (!move || device.jailbreak) { yield* copy(path, to); if (move) yield* remove(path); } else allowed(false, path);       // (to another volume: a copy, and only when all of it is there the old one goes)
+    }
   })(), again);
 }
+const asRoot = (path, use) => { const d = device.jailbreak && files.contentsAtPath_(path); return d ? use(d) : null; };
 function open(link) {
   const path = real(link), a = about(path); if (!a || a.NSFileType !== "NSFileTypeRegular") throw new Error("This is not a file that can be opened.");       // (a pipe would wait for ever)
-  const name = lastOf(link); if (/\.(png|jpe?g|heic|gif|webp)$/i.test(name)) { const image = cls("UIImage").imageWithContentsOfFile_(path); if (image) { page(name, { fill: me => { if (me.image) return; const view = me.vc.view(), [, , w, h] = view.bounds(), v = me.image = cls("UIImageView").alloc().initWithFrame_([0, 0, w, h]); v.setAutoresizingMask_(18); v.setContentMode_(1); v.setImage_(image); view.addSubview_(v); } }); return; } }
+  const name = lastOf(link); if (/\.(png|jpe?g|heic|gif|webp)$/i.test(name)) { const image = cls("UIImage").imageWithContentsOfFile_(path) || asRoot(path, d => cls("UIImage").imageWithData_(d)); if (image) { page(name, { fill: me => { if (me.image) return; const view = me.vc.view(), [, , w, h] = view.bounds(), v = me.image = cls("UIImageView").alloc().initWithFrame_([0, 0, w, h]); v.setAutoresizingMask_(18); v.setContentMode_(1); v.setImage_(image); view.addSubview_(v); } }); return; } }
   if (Number(a.NSFileSize) > MOST) throw new Error("Only files up to " + size(MOST) + " open here. This one has " + size(a.NSFileSize) + ".");
-  const data = cls("NSData").dataWithContentsOfFile_(path); if (!data) throw new Error("iOS does not let SpringBoard read this file.");
+  const data = cls("NSData").dataWithContentsOfFile_(path) || asRoot(path, d => d); if (!data) throw new Error("iOS does not let SpringBoard read this file.");
   const bytes = fromBase64(String(data.base64EncodedStringWithOptions_(0))), binary = String.fromCharCode(...bytes.subarray(0, 8)) === "bplist00"; let text;
   if (binary) text = plistToXML(bytes); else { try { text = decodeURIComponent(escape(Array.from(bytes, c => String.fromCharCode(c)).join(""))); } catch (e) { text = "\0"; } if (text.includes("\0")) throw new Error("This file is not text."); }
   edit(path, name, text, binary || /^\s*(\ufeff)?<\?xml[^]*<plist/.test(text.slice(0, 500)), stamp(a));
@@ -280,7 +288,7 @@ function edit(path, name, first, plist, time) {
   let field = null, low = null, original = first; const now = () => String(field.text() || ""), leave = () => { me.editing = false; target = null; dropKeys(); back(); };
   const write = () => {
     mayChange(above(path)); const text = now(), data = dataOf(utf8(text)); if (plist && cls("NSPropertyListSerialization").call("propertyListWithData:options:format:error:", data, 0, null, null) === null) throw new Error("Not saved: this is not a valid property list.");
-    allowed(data.call("writeToFile:options:error:", path, 1, null), path); leave();       // (1: atomic, the old file stays until the new one is complete)
+    allowed(device.jailbreak && files.call("writeData:toPath:", data, path) || data.call("writeToFile:options:error:", path, 1, null), path); leave();       // (1: atomic, the old file stays until the new one is complete)
   };
   const me = page(name, {
     left: barButton(1, () => { if (now() === original) leave(); else ask("Discard your changes?", null, [["Keep Editing", null, 1], ["Discard", leave, 2]]); }),
