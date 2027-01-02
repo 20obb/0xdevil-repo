@@ -1,3 +1,5 @@
+# as sudo and the helper of Sileo are: iOS starts no programs of others that are arm64e
+override ARCHS = arm64
 include $(THEOS)/makefiles/common.mk
 
 TOOL_NAME = appdataplus-root

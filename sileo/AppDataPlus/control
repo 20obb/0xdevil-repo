@@ -1,6 +1,6 @@
 Package: com.0xdevil.appdataplus
 Name: App Data Plus
-Version: 0.6.0
+Version: 0.6.1
 Architecture: iphoneos-arm
 Description: Files of an app from its icon on the Home Screen.
  Look at them, edit text and property lists, copy, cut, paste and delete, in tabs. Any folder. Shake to open. Beta.

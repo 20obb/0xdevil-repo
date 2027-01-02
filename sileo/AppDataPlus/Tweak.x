@@ -103,10 +103,10 @@ static NSData *asRoot(NSArray<NSString *> *args, NSData *input) {        // nil:
     if (!rootful()) return nil;
     int in[2], out[2], err[2]; gWhy = @"The root helper does not start."; if (pipe(in)) return nil; if (pipe(out)) { close(in[0]); close(in[1]); return nil; } if (pipe(err)) { close(in[0]); close(in[1]); close(out[0]); close(out[1]); return nil; }
     posix_spawn_file_actions_t to; posix_spawn_file_actions_init(&to); posix_spawn_file_actions_adddup2(&to, in[0], 0); posix_spawn_file_actions_adddup2(&to, out[1], 1); posix_spawn_file_actions_adddup2(&to, err[1], 2);
-    posix_spawnattr_t how; posix_spawnattr_init(&how); posix_spawnattr_setflags(&how, POSIX_SPAWN_CLOEXEC_DEFAULT);
+    for (int i = 0; i < 2; i++) { fcntl(in[i], F_SETFD, FD_CLOEXEC); fcntl(out[i], F_SETFD, FD_CLOEXEC); fcntl(err[i], F_SETFD, FD_CLOEXEC); }
     const char *path = ROOT_PATH("/usr/libexec/appdataplus-root"); char *argv[6] = { (char *)path }; for (NSUInteger i = 0; i < args.count && i < 4; i++) argv[i + 1] = (char *)args[i].fileSystemRepresentation;
-    pid_t pid = 0; int failed = posix_spawn(&pid, path, &to, &how, argv, *_NSGetEnviron()); posix_spawn_file_actions_destroy(&to); posix_spawnattr_destroy(&how); close(in[0]); close(out[1]); close(err[1]);
-    NSMutableData *answer = [NSMutableData data], *word = [NSMutableData data];
+    pid_t pid = 0; int failed = posix_spawn(&pid, path, &to, NULL, argv, *_NSGetEnviron()); posix_spawn_file_actions_destroy(&to); close(in[0]); close(out[1]); close(err[1]);
+    NSMutableData *answer = [NSMutableData data], *word = [NSMutableData data]; if (failed) gWhy = [NSString stringWithFormat:@"The root helper does not start: %s (%d).", strerror(failed), failed];
     if (!failed) {
         for (int i = 0; i < 2; i++) fcntl(i ? err[0] : out[0], F_SETFL, O_NONBLOCK);
         fcntl(in[1], F_SETFL, O_NONBLOCK); fcntl(in[1], F_SETNOSIGPIPE, 1); NSUInteger given = 0; if (!input.length) { close(in[1]); in[1] = -1; }
@@ -117,7 +117,8 @@ static NSData *asRoot(NSArray<NSString *> *args, NSData *input) {        // nil:
             for (int i = 0; i < 2; i++) if (p[i].fd >= 0 && p[i].revents) { ssize_t n = read(p[i].fd, b, sizeof b); if (n > 0) [i ? word : answer appendBytes:b length:n]; else if (!n || (errno != EAGAIN && errno != EINTR)) p[i].fd = -1; }
             if (p[2].fd >= 0 && p[2].revents) { ssize_t n = write(p[2].fd, (const char *)input.bytes + given, MIN(input.length - given, sizeof b)); if (n > 0) given += n; if ((n < 0 && errno != EAGAIN && errno != EINTR) || given == input.length) { close(in[1]); in[1] = p[2].fd = -1; } }
         }
-        waitpid(pid, NULL, p[0].fd < 0 && p[1].fd < 0 ? 0 : WNOHANG);
+        int status = 0; BOOL ended = p[0].fd < 0 && p[1].fd < 0; if (waitpid(pid, &status, ended ? 0 : WNOHANG) != pid) status = -1;
+        if (ended && !word.length) gWhy = status == -1 ? @"The root helper ended without a word." : [NSString stringWithFormat:@"The root helper ended without a word: %@ %d.", WIFSIGNALED(status) ? @"signal" : @"code", WIFSIGNALED(status) ? WTERMSIG(status) : WEXITSTATUS(status)];
     }
     if (in[1] >= 0) close(in[1]); close(out[0]); close(err[0]);
     NSString *said = [[NSString alloc] initWithData:word encoding:NSUTF8StringEncoding]; if ([said isEqual:@"OK"]) { gWhy = nil; return answer; } if (said.length) gWhy = said; return nil;
@@ -140,7 +141,7 @@ static NSArray<NSString *> *lines(NSData *d) { NSMutableArray *a = [NSMutableArr
     NSError *why = nil; NSDictionary *a = [super attributesOfItemAtPath:path error:&why]; if (a || why.code == NSFileReadNoSuchFileError) return a;
     if (_seen[path]) return _seen[path]; NSString *l = lines(asRoot(@[@"stat", path], nil)).firstObject; return l ? attributes(l, NULL) : nil;
 }
-- (BOOL)isWritableFileAtPath:(NSString *)path { if ([super isWritableFileAtPath:path]) return YES; NSString *why = gWhy; BOOL can = asRoot(@[@"writable", path], nil) != nil; gWhy = why; return can; }
+- (BOOL)isWritableFileAtPath:(NSString *)path { return [super isWritableFileAtPath:path] || asRoot(@[@"writable", path], nil); }
 - (NSData *)contentsAtPath:(NSString *)path { return [super contentsAtPath:path] ?: asRoot(@[@"cat", path], nil); }
 - (BOOL)removeItemAtPath:(NSString *)path error:(NSError **)e { _seen = nil; return [super removeItemAtPath:path error:NULL] || asRoot(@[@"rm", path], nil); }
 - (BOOL)moveItemAtPath:(NSString *)from toPath:(NSString *)to error:(NSError **)e { _seen = nil; return [super moveItemAtPath:from toPath:to error:NULL] || asRoot(@[@"mv", from, to], nil); }
