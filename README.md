@@ -14,7 +14,7 @@ Use either that or the JinSB version, not both. Source and build: [sileo](sileo)
 |---|---|---|
 | [ShowMyTouches](jinsb-source/tweaks/ShowMyTouches) | A circle under every finger, on the home screen and in apps | [not yet](docs/TESTING.md) |
 | [Terminal](docs/Terminal.md) (beta) | Tabs, light and dark: look at files (read only), and SSH to another computer. No root, no local shell | [not yet](docs/Terminal.md#tested) |
-| [App Data Plus](jinsb-source/tweaks/AppDataPlus) (beta) | Touch and hold an app: what it is, and its files. Edit, copy, cut, paste, delete, in tabs; any folder; shake to open; respring and reboot | not yet |
+| [App Data Plus](jinsb-source/tweaks/AppDataPlus) (beta) | Touch and hold an app: what it is, and its files. Edit, copy, cut, paste, delete, in tabs; any folder; shake to open; respring and reboot. With a jailbreak also as root | files window, 0.5.1 on a jailbreak; root not yet |
 
 About ShowMyTouches: [installation](docs/INSTALLATION.md), [how it works](docs/ARCHITECTURE.md),
 [analysis and what is missing](docs/TECHNICAL_ANALYSIS.md), [compatibility](docs/COMPATIBILITY.md).
