@@ -2,7 +2,7 @@
 # With Theos on a Mac (the workflow "Sileo" has one): builds the tweaks in this folder and writes the Sileo source into jinsb-source/web,
 # which "jinsb.pl publish" puts beside the JinSB source. One address serves both. Linux compiles too, but only arm64e of the old
 # kind, which SpringBoard has not taken since iOS 14.5: the check below then ends the build.
-set -euo pipefail; cd "$(dirname "$0")"; out=$PWD/../jinsb-source/web; mkdir -p "$out/debs"
+set -euo pipefail; cd "$(dirname "$0")"; out=$PWD/../jinsb-source/web; rm -rf "$out/debs"; mkdir -p "$out/debs"       # (only what is built now is offered)
 for t in */Makefile; do t=$(dirname "$t"); w=/tmp/sileo-$t; rm -rf "$w"; mkdir -p "$w/sileo" "$w/jinsb-source"; cp -r "$t" "$w/sileo/"; cp -r ../jinsb-source/tweaks "$w/jinsb-source/"   # (Windows drives keep no Unix permissions)
  (cd "$w/sileo/$t"; chmod -R u=rwX,go=rX .; "${MAKE:-make}" clean package FINALPACKAGE=1
   dpkg-deb -c packages/*.deb | grep "^-rwsr-xr-x .*appdataplus-root" || { echo "the root helper is not setuid"; exit 1; }
