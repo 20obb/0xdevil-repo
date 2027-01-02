@@ -1,0 +1,35 @@
+name: Sileo
+
+# Builds the jailbreak tweaks on a Mac and leaves the Sileo source on the branch sileo-build. It publishes nothing.
+on:
+  push:
+    paths: ["sileo/**", "jinsb-source/tweaks/AppDataPlus/**", ".github/workflows/sileo.yml"]
+    branches: ["**", "!gh-pages", "!sileo-build"]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      THEOS: /tmp/theos
+    steps:
+      - uses: actions/checkout@v7
+      - name: Theos and the SDK
+        run: |
+          brew install make ldid dpkg xz
+          git clone -q --depth 1 --recursive --shallow-submodules https://github.com/theos/theos "$THEOS"
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks /tmp/sdks
+          git -C /tmp/sdks sparse-checkout set iPhoneOS16.5.sdk && cp -R /tmp/sdks/iPhoneOS16.5.sdk "$THEOS/sdks/"
+      - name: Build
+        run: MAKE=gmake bash sileo/build.sh
+      - name: Leave it on sileo-build
+        run: |
+          mkdir /tmp/out && cd jinsb-source/web && cp -R debs Packages Packages.gz Release CydiaIcon.png /tmp/out/ && cd /tmp/out
+          git init -q -b sileo-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Built from ${GITHUB_SHA::7}"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64)" push -q --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" sileo-build

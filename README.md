@@ -6,6 +6,9 @@
 
 If it is not reachable: `https://raw.githubusercontent.com/20obb/0xdevil-repo/gh-pages/`. JinSB needs iOS 27.0 to 27.2.1.
 
+**With a rootless jailbreak** (Sileo, arm64 and arm64e): add the first address in Sileo too. There is App Data Plus as a real tweak (beta, built, not yet tested on a
+device), with its settings in the Settings app. Use either that or the JinSB version, not both. Source and build: [sileo](sileo).
+
 | Tweak | What it does | Tested on a device |
 |---|---|---|
 | [ShowMyTouches](jinsb-source/tweaks/ShowMyTouches) | A circle under every finger, on the home screen and in apps | [not yet](docs/TESTING.md) |

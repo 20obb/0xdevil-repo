@@ -2,6 +2,7 @@
 // gives a script there (cls, hook, after, every, pref, onPrefs, onSwitch, whenGone, log, device), as far as that script uses it.
 #import <UIKit/UIKit.h>
 #import <JavaScriptCore/JavaScriptCore.h>
+#import <objc/runtime.h>
 #import <rootless.h>
 
 #define ID "com.0xdevil.appdataplus"
